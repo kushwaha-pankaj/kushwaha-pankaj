@@ -1,39 +1,60 @@
-<h1 align="center">Hi 👋, I'm Pankaj Kushwaha</h1>
-<h3 align="center">A passionate Software Developer from Nepal</h3>
-
-<p align="left"> <img src="https://komarev.com/ghpvc/?username=kushwaha-pankaj&label=Profile%20views&color=0e75b6&style=flat" alt="kushwaha-pankaj" /> </p>
-
-<p align="left"> <a href="https://github.com/ryo-ma/github-profile-trophy"><img src="https://github-profile-trophy.vercel.app/?username=kushwaha-pankaj" alt="kushwaha-pankaj" /></a> </p>
-
-- 🔭 I’m currently working on **AI-ML Developer**
-
-- 🌱 I’m currently learning **AI**
-
-- 👯 I’m looking to collaborate on **Open Source Projects**
-
-- 👨‍💻 All of my projects are available at [https://github.com/kushwaha-pankaj](https://github.com/kushwaha-pankaj)
-
-- 📝 I regularly write articles on [www.kushwahapankaj.com](www.kushwahapankaj.com)
-
-- 💬 Ask me about **Python, Django, React, Entrepreneurship, Business**
-
-- 📫 How to reach me **kushwahapankaj1916@gmail.com**
-
-- 📄 Know about my experiences [www.kushwahapankaj.com](www.kushwahapankaj.com)
-
-- ⚡ Fun fact **I think I can make you smile.**
-
-<h3 align="left">Connect with me:</h3>
-<p align="left">
-<a href="https://fb.com/slotus1919" target="blank"><img align="center" src="https://raw.githubusercontent.com/rahuldkjain/github-profile-readme-generator/master/src/images/icons/Social/facebook.svg" alt="slotus1916" height="30" width="40" /></a>
-<a href="https://instagram.com/lazy.punky" target="blank"><img align="center" src="https://raw.githubusercontent.com/rahuldkjain/github-profile-readme-generator/master/src/images/icons/Social/instagram.svg" alt="lazy.punky" height="30" width="40" /></a>
+<p align="center">
+  <img src="assets/hero.svg" width="100%" alt="Pankaj Kushwaha, generative AI engineer. The name resolves out of noise the way a diffusion model samples an image." />
 </p>
 
-<h3 align="left">Languages and Tools:</h3>
-<p align="left"> <a href="https://getbootstrap.com" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/bootstrap/bootstrap-plain-wordmark.svg" alt="bootstrap" width="40" height="40"/> </a> <a href="https://www.chartjs.org" target="_blank" rel="noreferrer"> <img src="https://www.chartjs.org/media/logo-title.svg" alt="chartjs" width="40" height="40"/> </a> <a href="https://www.w3schools.com/css/" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/css3/css3-original-wordmark.svg" alt="css3" width="40" height="40"/> </a> <a href="https://dart.dev" target="_blank" rel="noreferrer"> <img src="https://www.vectorlogo.zone/logos/dartlang/dartlang-icon.svg" alt="dart" width="40" height="40"/> </a> <a href="https://www.djangoproject.com/" target="_blank" rel="noreferrer"> <img src="https://cdn.worldvectorlogo.com/logos/django.svg" alt="django" width="40" height="40"/> </a> <a href="https://www.figma.com/" target="_blank" rel="noreferrer"> <img src="https://www.vectorlogo.zone/logos/figma/figma-icon.svg" alt="figma" width="40" height="40"/> </a> <a href="https://flutter.dev" target="_blank" rel="noreferrer"> <img src="https://www.vectorlogo.zone/logos/flutterio/flutterio-icon.svg" alt="flutter" width="40" height="40"/> </a> <a href="https://git-scm.com/" target="_blank" rel="noreferrer"> <img src="https://www.vectorlogo.zone/logos/git-scm/git-scm-icon.svg" alt="git" width="40" height="40"/> </a> <a href="https://www.w3.org/html/" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/html5/html5-original-wordmark.svg" alt="html5" width="40" height="40"/> </a> <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/javascript/javascript-original.svg" alt="javascript" width="40" height="40"/> </a> <a href="https://www.linux.org/" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/linux/linux-original.svg" alt="linux" width="40" height="40"/> </a> <a href="https://www.mysql.com/" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/mysql/mysql-original-wordmark.svg" alt="mysql" width="40" height="40"/> </a> <a href="https://www.postgresql.org" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/postgresql/postgresql-original-wordmark.svg" alt="postgresql" width="40" height="40"/> </a> <a href="https://www.python.org" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/python/python-original.svg" alt="python" width="40" height="40"/> </a> <a href="https://reactjs.org/" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/react/react-original-wordmark.svg" alt="react" width="40" height="40"/> </a> <a href="https://reactnative.dev/" target="_blank" rel="noreferrer"> <img src="https://reactnative.dev/img/header_logo.svg" alt="reactnative" width="40" height="40"/> </a> <a href="https://sass-lang.com" target="_blank" rel="noreferrer"> <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/sass/sass-original.svg" alt="sass" width="40" height="40"/> </a> <a href="https://www.adobe.com/products/xd.html" target="_blank" rel="noreferrer"> <img src="https://cdn.worldvectorlogo.com/logos/adobe-xd.svg" alt="xd" width="40" height="40"/> </a> </p>
+I'm Pankaj, a generative AI engineer in Birmingham, UK. I build image pipelines that have to hold up in production: diffusion models that generate and edit photorealistic images, vision models that find objects and cut them out to the pixel, and the agent loops that check every result and try again when something is off.
 
-<p><img align="left" src="https://github-readme-stats.vercel.app/api/top-langs?username=kushwaha-pankaj&show_icons=true&locale=en&layout=compact" alt="kushwaha-pankaj" /></p>
+Before this I built agentic assistants, and for a few years before that, Django backends. I studied Data Science and AI at the University of East London and graduated with a First.
 
-<p>&nbsp;<img align="center" src="https://github-readme-stats.vercel.app/api?username=kushwaha-pankaj&show_icons=true&locale=en" alt="kushwaha-pankaj" /></p>
+<p align="center">
+  <img src="assets/capabilities.svg" width="100%" alt="What I work on: diffusion and image editing, detection and segmentation, agentic pipelines" />
+</p>
 
-<p><img align="center" src="https://github-readme-streak-stats.herokuapp.com/?user=kushwaha-pankaj&" alt="kushwaha-pankaj" /></p>
+### ⟡ Things I've built
+
+<a href="https://mallow.host"><img src="assets/card-mallow.svg" width="100%" alt="Mallow, the AI agent for vision datasets. Describe what your model should learn to see; Mallow finds the images, reviews the labels and exports for YOLO or COCO." /></a>
+
+<p>
+  <a href="https://kushwaha-pankaj.github.io/cute-orb/"><img src="assets/card-mascotty.svg" width="49%" alt="Mascotty, open-source 3D mascots for websites and AI assistants" /></a>
+  <a href="https://github.com/kushwaha-pankaj/greenpoll"><img src="assets/card-greenpoll.svg" width="49%" alt="GreenPoll, flower detection for greenhouse pollination robots" /></a>
+</p>
+
+<details>
+<summary><b>Earlier work</b></summary>
+<br />
+
+| Project | What it does |
+| --- | --- |
+| [Farm Assistant](https://github.com/kushwaha-pankaj/FarmAssistant) | Spots plant diseases from leaf photos and suggests treatments and what to plant for the season |
+| [Dog breed prediction](https://github.com/kushwaha-pankaj/dog-breed-prediction) | A CNN behind a Django app: upload a photo, get the breed |
+| [Fishery News chatbot](https://github.com/kushwaha-pankaj/fishery-news-chatbot) | An aquaculture assistant in English, Hindi and Telugu |
+| [ReplyGenie](https://github.com/kushwaha-pankaj/ReplyGenie) | A Django app that drafts replies to customer queries |
+
+</details>
+
+### ⟡ Toolkit
+
+<p align="center">
+  <img src="assets/toolkit.svg" width="100%" alt="Python, PyTorch, Diffusers, Transformers, OpenCV, ONNX, Hugging Face, FastAPI, Django, LangGraph, Next.js, React, three.js, PostgreSQL, Docker, AWS, Azure" />
+</p>
+
+### ⟡ A year of commits, resampled every day
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/kushwaha-pankaj/kushwaha-pankaj/output/contrib-denoise.svg" width="100%" alt="My GitHub contributions over the last year, drawn as noise that denoises into the real calendar" />
+</p>
+
+### ⟡ Say hello
+
+<p>
+  <a href="mailto:kushwahapankaj1916@gmail.com"><img src="assets/btn-email.svg" height="48" alt="Email me" /></a>
+  <a href="https://www.linkedin.com/in/kushwahapankaj"><img src="assets/btn-linkedin.svg" height="48" alt="LinkedIn" /></a>
+</p>
+
+<details>
+<summary><code>pankaj.sample(prompt="fun fact")</code></summary>
+<br />
+
+I think I can make you smile. That line was in my very first README, and it's still true.
+
+</details>
