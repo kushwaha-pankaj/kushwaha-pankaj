@@ -190,12 +190,16 @@ def svg_logo(name, x, y, size, color=None, replace=None, lid=None):
 
 # ------------------------------------------------------------------ helpers
 def star(cx, cy, r, fill, cls="", extra=""):
-    """Four-pointed spark."""
-    k = r * 0.22
+    """The brand mark: a 2x2 cluster of pixels, one of them breaking away like noise."""
+    s, g = r * 0.72, r * 0.2
+    q = s * 0.62
+    rr = s * 0.22
+    x0, y0 = cx - g / 2 - s, cy - g / 2 - s + s * .18
+    sq = [(x0, y0, s), (x0, cy + g / 2 + s * .18, s), (cx + g / 2, cy + g / 2 + s * .18, s),
+          (cx + g / 2 + s * .28, y0 - s * .36, q)]
     c = f' class="{cls}"' if cls else ""
-    return (f'<path{c} d="M{cx} {cy - r} C{cx + k} {cy - k} {cx + k} {cy - k} {cx + r} {cy} '
-            f'C{cx + k} {cy + k} {cx + k} {cy + k} {cx} {cy + r} C{cx - k} {cy + k} {cx - k} {cy + k} {cx - r} {cy} '
-            f'C{cx - k} {cy - k} {cx - k} {cy - k} {cx} {cy - r}Z" fill="{fill}"{extra}/>')
+    body = "".join(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{w:.1f}" rx="{rr * w / s:.1f}"/>' for x, y, w in sq)
+    return f'<g{c} fill="{fill}"{extra}>{body}</g>'
 
 
 def blink_keyframes(name, windows):

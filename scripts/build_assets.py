@@ -1038,6 +1038,29 @@ def button(label, sub, logo, logo_col=None):
     return svg(BW, BH, f"{label}: {sub}", css, body, defs, ("d", "m"))
 
 
+def website_button():
+    BW, BH = 1200, 124
+    css = ("@keyframes nud{0%,70%,100%{transform:translate(0,0)}80%{transform:translate(4px,-4px)}90%{transform:translate(0,0)}}"
+           ".nud{animation:nud 3.5s ease-in-out infinite}"
+           ".shine{animation:shine 6s linear infinite}@keyframes shine{from{transform:translateX(-300px)}to{transform:translateX(1500px)}}")
+    defs = (BRAND + f'<clipPath id="wc"><rect width="{BW}" height="{BH}" rx="26"/></clipPath>'
+            '<clipPath id="av"><circle cx="60" cy="62" r="32"/></clipPath>'
+            '<linearGradient id="sh" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+            '<stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>')
+    ax, ay = BW - 66, BH / 2
+    url = "kushwaha-pankaj.github.io"
+    body = (f'<rect x="1" y="1" width="{BW - 2}" height="{BH - 2}" rx="26" fill="{BG}" stroke="url(#brand)" stroke-width="1.6"/>'
+            f'<g clip-path="url(#wc)"><rect class="shine" y="0" width="260" height="{BH}" fill="url(#sh)"/></g>'
+            f'<circle cx="60" cy="62" r="34" fill="url(#brand)"/>'
+            + png_logo("avatar-small.jpg", 28, 30, 64, extra=' clip-path="url(#av)"')
+            + t(116, 60, "My portfolio", "d", 30, TEXT, ls=-.6) + t(117, 90, url, "m", 16, MUTED)
+            + t(ax - 48, 70, "Visit the site", "dm", 20, CYAN, "end")
+            + f'<circle cx="{ax}" cy="{ay}" r="30" fill="{PANEL2}" stroke="{LINE2}"/>'
+            f'<g class="nud"><path d="M{ax - 8} {ay + 8} L{ax + 8} {ay - 8} M{ax - 5} {ay - 8} H{ax + 8} V{ay + 5}" '
+            f'stroke="{TEXT}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>')
+    return svg(BW, BH, f"My portfolio: {url}", css, body, defs, ("d", "dm", "m"))
+
+
 def footer():
     H = 300
     clip, frame = card(W, H, "fc")
@@ -1075,6 +1098,7 @@ if __name__ == "__main__":
         "toolkit.svg": toolkit(),
         "btn-email.svg": button("Email me", "kushwahapankaj1916@gmail.com", "gmail", "#EA4335"),
         "btn-linkedin.svg": button("LinkedIn", "in/kushwahapankaj", "linkedin"),
+        "btn-website.svg": website_button(),
         "footer.svg": footer(),
         "fun-facts.svg": fun_facts(),
         "tile-dog.svg": tile_dog(),

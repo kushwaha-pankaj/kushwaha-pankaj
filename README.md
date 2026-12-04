@@ -68,6 +68,10 @@
 </picture>
 
 <p align="center">
+  <a href="https://kushwaha-pankaj.github.io"><img src="assets/btn-website.svg" width="100%" alt="My portfolio: kushwaha-pankaj.github.io" /></a>
+</p>
+
+<p align="center">
   <a href="mailto:kushwahapankaj1916@gmail.com"><img src="assets/btn-email.svg" width="49.3%" alt="Email me: kushwahapankaj1916@gmail.com" /></a>
   <a href="https://www.linkedin.com/in/kushwahapankaj"><img src="assets/btn-linkedin.svg" width="49.3%" alt="LinkedIn: in/kushwahapankaj" /></a>
 </p>
