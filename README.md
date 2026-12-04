@@ -33,17 +33,16 @@
   <img src="assets/card-greenpoll.svg" width="100%" alt="GreenPoll, private research on flower detection for greenhouse pollination robots: transfer learning across four crops, 16.6k images." />
 </p>
 
-<details>
-<summary><b>Earlier experiments</b></summary>
-<br />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/sub-earlier-dark.svg" />
+  <img src="assets/sub-earlier-light.svg" width="100%" alt="Earlier experiments, 2024 to 2025" />
+</picture>
 
-| Project | What it does |
-| --- | --- |
-| [Dog breed prediction](https://github.com/kushwaha-pankaj/dog-breed-prediction) | A CNN behind a Django app: upload a photo, get the breed |
-| [Fishery News chatbot](https://github.com/kushwaha-pankaj/fishery-news-chatbot) | An aquaculture assistant in English, Hindi and Telugu |
-| [ReplyGenie](https://github.com/kushwaha-pankaj/ReplyGenie) | A Django app that drafts replies to customer queries |
-
-</details>
+<p align="center">
+  <a href="https://github.com/kushwaha-pankaj/dog-breed-prediction"><img src="assets/tile-dog.svg" width="32.6%" alt="Dog breed prediction: a CNN behind a Django app. Upload a photo of a dog and get its breed." /></a>
+  <a href="https://github.com/kushwaha-pankaj/fishery-news-chatbot"><img src="assets/tile-fishery.svg" width="32.6%" alt="Fishery News chatbot: an aquaculture assistant for fish farmers, in English, Hindi and Telugu." /></a>
+  <a href="https://github.com/kushwaha-pankaj/ReplyGenie"><img src="assets/tile-replygenie.svg" width="32.6%" alt="ReplyGenie: a Django app that reads customer queries and drafts the replies." /></a>
+</p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/h03-dark.svg" />
@@ -74,13 +73,9 @@
 </p>
 
 <p align="center">
-  <img src="assets/footer.svg" width="100%" alt="Let's build something." />
+  <img src="assets/fun-facts.svg" width="100%" alt="pankaj.fun_facts(). Fact 1: I don't watch sci-fi movies for entertainment. I watch them for startup ideas. Fact 2: I can explain neural networks, transformers and gradient descent, but I still turn the USB cable three times before plugging it in correctly. Fact 3: My side projects have side projects. Some of them are now competing for my attention like divorced parents." />
 </p>
 
-<details>
-<summary><code>pankaj.sample(prompt="fun fact")</code></summary>
-<br />
-
-I think I can make you smile. That line was in my very first README, and it's still true.
-
-</details>
+<p align="center">
+  <img src="assets/footer.svg" width="100%" alt="Let's build something." />
+</p>

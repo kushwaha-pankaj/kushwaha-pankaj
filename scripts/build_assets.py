@@ -250,6 +250,281 @@ def header(num, plain, accent, label, theme):
     return svg(W, H, f"{plain} {accent}", css, body, BRAND, ("d", "s", "m"))
 
 
+def subheader(plain, accent, label, theme):
+    H = 116
+    if theme == "dark":
+        ink, mute, line = "#F0F3F6", "#9198A1", "#30363D"
+    else:
+        ink, mute, line = "#1F2328", "#59636E", "#D1D9E0"
+    pw = measure(plain + " ", "d", 38, -1)
+    body = (f'<g class="rise">' + t(0, 76, plain, "d", 38, ink, ls=-1) + t(pw, 76, accent, "s", 46, "url(#brand)") + "</g>"
+            + f'<g class="rise" style="animation-delay:.2s">' + t(W, 74, label, "m", 13, mute, "end", 2.2) + "</g>"
+            + f'<path d="M0 104 H{W}" stroke="{line}" stroke-dasharray="3 7"/>')
+    return svg(W, H, f"{plain} {accent}", RISE, body, BRAND, ("d", "s", "m"))
+
+
+# =================================================================== fun facts
+FACTS = [
+    "I don't watch sci-fi movies for entertainment. I watch them for startup ideas.",
+    "I can explain neural networks, transformers and gradient descent, but I still turn the USB cable three times "
+    "before plugging it in correctly.",
+    "My side projects have side projects. Some of them are now competing for my attention like divorced parents.",
+]
+
+
+def icon_ufo(cx, cy):
+    css = (".ufo{animation:ufo 3s ease-in-out infinite}@keyframes ufo{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}"
+           ".beam{animation:beam 4s ease-in-out infinite}@keyframes beam{0%,15%{opacity:0}30%,80%{opacity:1}95%,100%{opacity:0}}"
+           ".idea{animation:idea 4s ease-in-out infinite}@keyframes idea{0%,25%{opacity:0;transform:translateY(18px)}55%,80%{opacity:1;transform:translateY(0)}95%,100%{opacity:0;transform:translateY(-6px)}}"
+           ".lt{animation:lt .9s steps(2,end) infinite}")
+    body = (f'<path class="beam" d="M{cx - 9} {cy - 10} L{cx + 9} {cy - 10} L{cx + 26} {cy + 34} L{cx - 26} {cy + 34} Z" fill="url(#beamg)"/>'
+            f'<g class="idea"><circle cx="{cx}" cy="{cy + 12}" r="9" fill="{AMBER}"/><rect x="{cx - 4.5}" y="{cy + 20}" width="9" height="6" rx="1.5" fill="{MUTED}"/>'
+            f'<path d="M{cx - 15} {cy + 5} l-5 -3 M{cx + 15} {cy + 5} l5 -3 M{cx} {cy - 3} v-5" stroke="{AMBER}" stroke-width="2" stroke-linecap="round"/></g>'
+            f'<g class="ufo"><ellipse cx="{cx}" cy="{cy - 20}" rx="12" ry="10" fill="{CYAN}" fill-opacity=".85"/>'
+            f'<ellipse cx="{cx}" cy="{cy - 12}" rx="30" ry="9" fill="{VIOLET}"/>'
+            + "".join(f'<circle class="lt" style="animation-delay:{k * .3:.1f}s" cx="{cx - 18 + k * 18}" cy="{cy - 12}" r="2.6" fill="{AMBER}"/>' for k in range(3))
+            + "</g>")
+    defs = (f'<linearGradient id="beamg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CYAN}" stop-opacity=".55"/>'
+            f'<stop offset="1" stop-color="{CYAN}" stop-opacity="0"/></linearGradient>')
+    return css, defs, body
+
+
+def icon_usb(cx, cy):
+    C = 6
+    css = (f".plug{{animation:plug {C}s ease-in-out infinite}}"
+           "@keyframes plug{0%{transform:translateX(0)}9%{transform:translateX(15px)}13%{transform:translateX(13px)}18%{transform:translateX(0)}"
+           "27%{transform:translateX(15px)}31%{transform:translateX(13px)}36%{transform:translateX(0)}"
+           "45%{transform:translateX(15px)}49%{transform:translateX(13px)}54%{transform:translateX(0)}"
+           "64%,90%{transform:translateX(22px)}100%{transform:translateX(0)}}"
+           f".flip{{transform-box:fill-box;transform-origin:center;animation:flip {C}s ease-in-out infinite}}"
+           "@keyframes flip{0%,18%{transform:scaleY(1)}23%,36%{transform:scaleY(-1)}41%,54%{transform:scaleY(1)}59%,100%{transform:scaleY(-1)}}"
+           f".nope{{animation:nope {C}s ease infinite}}@keyframes nope{{0%,9%{{opacity:0}}10%,16%{{opacity:1}}17%,27%{{opacity:0}}28%,34%{{opacity:1}}35%,45%{{opacity:0}}46%,52%{{opacity:1}}53%,100%{{opacity:0}}}}"
+           f".yes{{animation:yes {C}s ease infinite}}@keyframes yes{{0%,64%{{opacity:0}}68%,90%{{opacity:1}}96%,100%{{opacity:0}}}}")
+    px = cx + 14
+    body = (f'<rect x="{px}" y="{cy - 14}" width="20" height="28" rx="4" fill="{LINE2}"/>'
+            f'<rect x="{px + 3}" y="{cy - 10}" width="17" height="20" rx="2" fill="{BG}"/>'
+            f'<rect x="{px + 3}" y="{cy - 10}" width="17" height="8" fill="{DIM}"/>'
+            f'<g class="plug"><path d="M{cx - 48} {cy} H{cx - 24}" stroke="{MUTED}" stroke-width="5" stroke-linecap="round"/>'
+            f'<g class="flip"><rect x="{cx - 26}" y="{cy - 10}" width="22" height="20" rx="4" fill="{VIOLET}"/>'
+            f'<rect x="{cx - 5}" y="{cy - 7}" width="16" height="14" rx="1.5" fill="#D7DAE8"/>'
+            f'<rect x="{cx - 2}" y="{cy - 5}" width="11" height="5" fill="{BG}"/></g></g>'
+            f'<g class="nope"><circle cx="{cx + 30}" cy="{cy - 28}" r="9" fill="{RED}"/><path d="M{cx + 26} {cy - 32} l8 8 M{cx + 34} {cy - 32} l-8 8" stroke="{BG}" stroke-width="2.2"/></g>'
+            f'<g class="yes"><circle cx="{cx + 30}" cy="{cy - 28}" r="9" fill="{GREEN}"/><path d="M{cx + 25} {cy - 28} l3.5 3.5 l6 -7" stroke="{BG}" stroke-width="2.2" fill="none"/></g>')
+    return css, "", body
+
+
+def icon_family(cx, cy):
+    C = 4
+    l, r, ky = (cx - 26, cy - 16), (cx + 26, cy - 16), cy + 22
+    vals = f"{cx - 14};{cx + 14};{cx - 14}"
+    css = (".tug{animation:tug 4s ease-in-out infinite}@keyframes tug{0%,100%{transform:translateX(-14px)}50%{transform:translateX(14px)}}"
+           ".pl{transform-box:fill-box;transform-origin:center;animation:pl 4s ease-in-out infinite}@keyframes pl{0%,100%{transform:scale(1.18)}50%{transform:scale(1)}}"
+           ".pr{transform-box:fill-box;transform-origin:center;animation:pr 4s ease-in-out infinite}@keyframes pr{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}"
+           ".sp{transform-box:fill-box;transform-origin:center;animation:sp 2s ease-in-out infinite}@keyframes sp{0%,100%{opacity:.3;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}")
+    body = (f'<path d="M{cx} {cy - 40} L{l[0]} {l[1]} M{cx} {cy - 40} L{r[0]} {r[1]}" stroke="{LINE2}" stroke-width="2"/>'
+            f'<circle cx="{cx}" cy="{cy - 40}" r="6" fill="{DIM}"/>'
+            + "".join(f'<line x1="{p[0]}" y1="{p[1]}" x2="{cx - 14}" y2="{ky}" stroke="{MUTED}" stroke-width="2" stroke-dasharray="3 3">'
+                      f'<animate attributeName="x2" values="{vals}" dur="{C}s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></line>'
+                      for p in (l, r))
+            + f'<circle class="pl" cx="{l[0]}" cy="{l[1]}" r="9" fill="{PINK}"/><circle class="pr" cx="{r[0]}" cy="{r[1]}" r="9" fill="{CYAN}"/>'
+            + f'<g class="tug"><circle cx="{cx}" cy="{ky}" r="8" fill="{AMBER}"/></g>'
+            + star(cx + 30, cy + 26, 5, VIOLET, "sp") + star(cx - 32, cy + 30, 4, VIOLET, "sp", ' style="animation-delay:1s"'))
+    return css, "", body
+
+
+def fun_facts():
+    rows_y0, rh, gap = 150, 132, 16
+    H = rows_y0 + 3 * rh + 2 * gap + 72
+    clip, frame = card(W, H, "ff")
+    css = [RISE, ".cur{animation:cur 1s steps(1,end) infinite}@keyframes cur{50%{opacity:0}}"]
+    defs = [clip, BRAND, grain_pattern()]
+    out = []
+    # window chrome
+    for k, col in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
+        out.append(f'<circle cx="{PAD + k * 20}" cy="36" r="6" fill="{col}" opacity=".85"/>')
+    out.append(t(W / 2, 41, "pankaj  —  python 3.12", "m", 14, DIM, "middle"))
+    out.append(f'<rect x="0" y="70" width="{W}" height="1" fill="{LINE2}"/>')
+    # typed command
+    cmd = "pankaj.fun_facts()"
+    cw = measure(cmd, "mb", 24)
+    px = PAD + measure(">>> ", "mb", 24)
+    out.append(t(PAD, 118, ">>>", "mb", 24, VIOLET))
+    out.append(f'<clipPath id="cmd"><rect x="{px}" y="90" width="0" height="40">'
+               f'<animate attributeName="width" values="0;{cw + 4:.0f}" dur="1.1s" begin=".3s" fill="freeze"/></rect></clipPath>')
+    out.append(f'<g clip-path="url(#cmd)">' + t(px, 118, cmd, "mb", 24, TEXT) + "</g>")
+    out.append(t(W - PAD, 118, "3 results", "m", 14, DIM, "end", 1.5))
+    icons = [icon_ufo, icon_usb, icon_family]
+    cols = [PINK, VIOLET, CYAN]
+    tx = PAD + 136
+    for k, (fact, fn, col) in enumerate(zip(FACTS, icons, cols)):
+        ry = rows_y0 + k * (rh + gap)
+        icss, idefs, ibody = fn(PAD + 16 + 52, ry + rh / 2)
+        css.append(icss)
+        defs.append(idefs)
+        lines = wrap(fact, "b", 21, W - 2 * PAD - 136 - 36)
+        ty = ry + 50 + (2 - len(lines)) * 14
+        out.append(
+            f'<g class="rise" style="animation-delay:{1.4 + k * .25:.2f}s">'
+            f'<rect x="{PAD}" y="{ry}" width="{W - 2 * PAD}" height="{rh}" rx="20" fill="{PANEL}" stroke="{LINE2}"/>'
+            f'<rect x="{PAD + 16}" y="{ry + 16}" width="104" height="{rh - 32}" rx="16" fill="{PANEL2}" stroke="{LINE2}"/>'
+            + ibody
+            + t(tx, ty, f"FACT_0{k + 1}", "mb", 14, col, ls=2.4)
+            + "".join(t(tx, ty + 34 + j * 30, l, "b", 21, TEXT) for j, l in enumerate(lines))
+            + "</g>")
+    by = H - 34
+    out.append(t(PAD, by, ">>>", "mb", 24, VIOLET) + f'<rect class="cur" x="{px}" y="{by - 21}" width="12" height="26" fill="{TEXT}"/>')
+    ad, ab, ac = aurora(W, H, [(1120, 60, 300, VIOLET, .2, -40, 30, 18), (80, H, 280, CYAN, .14, 40, -30, 21)], "fa")
+    css.append(ac)
+    body = frame + f'<g clip-path="url(#ff)">{ab}{"".join(out)}<rect width="{W}" height="{H}" fill="url(#grain)"/></g>'
+    return svg(W, H, "pankaj.fun_facts(): " + " ".join(f"Fact {i + 1}: {f}" for i, f in enumerate(FACTS)),
+               "".join(css), body, "".join(defs) + ad, ("b", "m", "mb"))
+
+
+# =================================================================== earlier experiments
+TILE_W, TILE_H = 384, 452
+
+
+def archive_tile(cid, meta, title, desc, visual, css, defs, aria):
+    clip, frame = card(TILE_W, TILE_H, cid, r=24)
+    vx, vy, vw, vh = 20, 20, TILE_W - 40, 232
+    lines = wrap(desc, "b", 17, TILE_W - 56)
+    body = (
+        frame + f'<g clip-path="url(#{cid})">'
+        f'<clipPath id="{cid}v"><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" rx="16"/></clipPath>'
+        f'<g clip-path="url(#{cid}v)"><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="{PANEL2}"/>{visual(vx, vy, vw, vh)}'
+        f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="url(#grain)"/></g>'
+        f'<rect x="{vx + .5}" y="{vy + .5}" width="{vw - 1}" height="{vh - 1}" rx="16" fill="none" stroke="{LINE2}"/>'
+        + f'<g class="rise" style="animation-delay:.1s">' + t(28, 292, meta, "m", 12, DIM, ls=2) + "</g>"
+        + f'<g class="rise" style="animation-delay:.18s">' + t(27, 332, title, "d", 27, TEXT, ls=-.6) + "</g>"
+        + f'<g class="rise" style="animation-delay:.26s">' + "".join(t(28, 364 + j * 25, l, "b", 17, MUTED) for j, l in enumerate(lines)) + "</g>"
+        + f'<g class="rise" style="animation-delay:.34s">' + t(28, TILE_H - 26, "View the repo  ↗", "dm", 17, CYAN) + "</g>"
+        + "</g>")
+    return svg(TILE_W, TILE_H, aria, RISE + css, body, clip + defs + grain_pattern(), ("d", "dm", "b", "m", "mb"))
+
+
+def tile_dog():
+    C = 7
+    preds = [("golden retriever", .91, CYAN), ("labrador", .06, VIOLET), ("beagle", .03, VIOLET)]
+    css = ".deye{transform-box:fill-box;transform-origin:center;animation:deye 4s infinite}@keyframes deye{0%,45%,50%,100%{transform:scaleY(1)}47%{transform:scaleY(.1)}}"
+    css += ".tail{transform-box:fill-box;transform-origin:center;animation:tilt 3s ease-in-out infinite}@keyframes tilt{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}"
+    for k, (_, v, _c) in enumerate(preds):
+        css += (f".pb{k}{{transform-box:fill-box;transform-origin:left;animation:pb{k} {C}s cubic-bezier(.2,.8,.2,1) infinite both;animation-delay:{.6 + k * .15:.2f}s}}"
+                f"@keyframes pb{k}{{0%{{transform:scaleX(0)}}18%,85%{{transform:scaleX(1)}}95%,100%{{transform:scaleX(0)}}}}")
+    css += (f".top{{animation:top {C}s ease infinite both}}@keyframes top{{0%,20%{{opacity:0;transform:translateY(4px)}}26%,85%{{opacity:1;transform:none}}95%,100%{{opacity:0}}}}"
+            f".dbx{{stroke-dasharray:420;animation:dbx {C}s ease infinite both}}@keyframes dbx{{0%{{stroke-dashoffset:420}}14%,85%{{stroke-dashoffset:0;opacity:1}}95%,100%{{opacity:0}}}}")
+
+    def visual(x, y, w, h):
+        cx, cy = x + 76, y + 122
+        dog = (f'<g class="tail">'
+               f'<ellipse cx="{cx - 40}" cy="{cy - 4}" rx="17" ry="36" transform="rotate(18 {cx - 40} {cy - 4})" fill="#A8682A"/>'
+               f'<ellipse cx="{cx + 40}" cy="{cy - 4}" rx="17" ry="36" transform="rotate(-18 {cx + 40} {cy - 4})" fill="#A8682A"/>'
+               f'<circle cx="{cx}" cy="{cy - 6}" r="44" fill="#E2A75E"/>'
+               f'<ellipse cx="{cx}" cy="{cy + 16}" rx="25" ry="19" fill="#F6D9AE"/>'
+               f'<ellipse cx="{cx}" cy="{cy + 6}" rx="9" ry="6.5" fill="#2B1B12"/>'
+               f'<path d="M{cx} {cy + 12} v7 M{cx - 9} {cy + 21} q9 7 18 0" stroke="#2B1B12" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+               f'<path d="M{cx - 5} {cy + 24} q5 12 10 0z" fill="#F27C8F"/>'
+               f'<ellipse class="deye" cx="{cx - 16}" cy="{cy - 14}" rx="5" ry="6" fill="#2B1B12"/>'
+               f'<ellipse class="deye" cx="{cx + 16}" cy="{cy - 14}" rx="5" ry="6" fill="#2B1B12"/>'
+               f'<circle cx="{cx - 14}" cy="{cy - 16}" r="1.6" fill="#fff"/><circle cx="{cx + 18}" cy="{cy - 16}" r="1.6" fill="#fff"/></g>')
+        box = f'<rect class="dbx" x="{cx - 64}" y="{cy - 60}" width="128" height="114" rx="10" fill="none" stroke="{CYAN}" stroke-width="2.2"/>'
+        bx, bw = x + 160, w - 160 - 16
+        bars = ""
+        for k, (lab, v, col) in enumerate(preds):
+            by = y + 66 + k * 58
+            bars += (t(bx, by, lab, "m", 12, TEXT if k == 0 else MUTED) + t(bx + bw, by, f"{v:.2f}", "mb", 12, col if k == 0 else DIM, "end")
+                     + f'<rect x="{bx}" y="{by + 10}" width="{bw}" height="8" rx="4" fill="{LINE2}"/>'
+                     + f'<rect class="pb{k}" x="{bx}" y="{by + 10}" width="{max(bw * v, 6):.1f}" height="8" rx="4" fill="{col}"/>')
+        top = f'<g class="top">' + chip(cx - 64, y + 16, "good boy  ✓", GREEN) + "</g>"
+        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#141726"/>' + dog + box + bars + top
+
+    return archive_tile("ad", "2024  ·  COMPUTER VISION", "Dog breed prediction",
+                        "A CNN behind a Django app. Upload a photo of a dog and get its breed.",
+                        visual, css, "", "Dog breed prediction, a CNN behind a Django app")
+
+
+def bubble(x, y, lines, fill, ink, align="left", cls="", delay=0, size=14):
+    w = max(measure(l, "b", size) for l in lines) + 28
+    h = len(lines) * 20 + 20
+    bx = x if align == "left" else x - w
+    c = f' class="{cls}" style="animation-delay:{delay}s"' if cls else ""
+    r = "14"
+    return (f'<g{c}><rect x="{bx:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{r}" fill="{fill}"/>'
+            + "".join(t(bx + 14, y + 26 + i * 20, l, "b", size, ink) for i, l in enumerate(lines)) + "</g>"), h
+
+
+def tile_fishery():
+    C = 8
+    css = (f".bq{{transform-box:fill-box;transform-origin:bottom right;animation:bq {C}s cubic-bezier(.3,1.4,.5,1) infinite both}}"
+           "@keyframes bq{0%,4%{opacity:0;transform:scale(.6)}9%,88%{opacity:1;transform:scale(1)}95%,100%{opacity:0}}"
+           f".ba{{transform-box:fill-box;transform-origin:bottom left;animation:ba {C}s cubic-bezier(.3,1.4,.5,1) infinite both}}"
+           "@keyframes ba{0%,40%{opacity:0;transform:scale(.6)}45%,88%{opacity:1;transform:scale(1)}95%,100%{opacity:0}}"
+           f".ty{{animation:ty {C}s ease infinite both}}@keyframes ty{{0%,16%{{opacity:0}}19%,38%{{opacity:1}}41%,100%{{opacity:0}}}}"
+           ".dot{animation:dot 1s ease-in-out infinite}@keyframes dot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-4px);opacity:1}}"
+           ".fish{animation:fish 14s linear infinite}@keyframes fish{from{transform:translateX(-80px)}to{transform:translateX(440px)}}"
+           ".fish2{animation:fish 19s linear infinite;animation-delay:-8s}")
+    for k, win in enumerate([[(0, 33)], [(33, 66)], [(66, 100)]]):
+        css += blink_keyframes(f"lg{k}", win) + f".lg{k}{{animation:lg{k} 6s steps(1,end) infinite}}"
+
+    def fish(x, y, s, col, cls):
+        return (f'<g class="{cls}"><g transform="translate({x} {y}) scale({s})">'
+                f'<path d="M0 0 C 14 -14, 40 -14, 52 0 C 40 14, 14 14, 0 0 Z" fill="{col}"/>'
+                f'<path d="M-2 0 L -16 -10 L -16 10 Z" fill="{col}"/><circle cx="40" cy="-3" r="2.4" fill="{BG}"/></g></g>')
+
+    def visual(x, y, w, h):
+        out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#0C1A26"/>',
+               fish(x, y + 196, .7, "#1F4E66", "fish"), fish(x, y + 60, .5, "#1A3F55", "fish fish2")]
+        q, qh = bubble(x + w - 16, y + 18, ["Water looks cloudy.", "Should I worry?"], VIOLET, "#fff", "right", "bq")
+        out.append(q)
+        ty_ = y + 18 + qh + 12
+        dots = "".join(f'<circle class="dot" style="animation-delay:{k * .15:.2f}s" cx="{x + 34 + k * 12}" cy="{ty_ + 18}" r="3.5" fill="{MUTED}"/>' for k in range(3))
+        out.append(f'<g class="ty"><rect x="{x + 16}" y="{ty_}" width="66" height="36" rx="14" fill="{LINE2}"/>{dots}</g>')
+        a, _ = bubble(x + 16, ty_, ["Check ammonia and oxygen", "first. Here's how to test…"], "#1E2A3D", TEXT, "left", "ba")
+        out.append(a)
+        lx = x + 16
+        for k, (code, word) in enumerate((("EN", "Hello"), ("HI", "Namaste"), ("TE", "Namaskaram"))):
+            out.append(f'<g class="lg{k}" style="opacity:0">' + chip(lx, y + h - 38, f"{code} · {word}", CYAN) + "</g>")
+        return "".join(out)
+
+    return archive_tile("af", "2025  ·  LLM ASSISTANT", "Fishery News chatbot",
+                        "An aquaculture assistant for fish farmers, in English, Hindi and Telugu.",
+                        visual, css, "", "Fishery News chatbot, an aquaculture assistant in three languages")
+
+
+def tile_replygenie():
+    C = 8
+    reply = ["Hi Sam, sorry for the wait!", "Your order left us today,", "tracking is on its way."]
+    css = (f".mail{{animation:mail {C}s ease infinite both}}@keyframes mail{{0%{{opacity:0;transform:translateY(-10px)}}6%,88%{{opacity:1;transform:none}}95%,100%{{opacity:0}}}}"
+           f".gen{{animation:gen {C}s ease infinite both}}@keyframes gen{{0%,14%{{opacity:0}}18%,88%{{opacity:1}}95%,100%{{opacity:0}}}}"
+           f".snd{{transform-box:fill-box;transform-origin:center;animation:snd {C}s cubic-bezier(.3,1.5,.5,1) infinite both}}"
+           "@keyframes snd{0%,64%{opacity:0;transform:scale(.5)}70%,88%{opacity:1;transform:scale(1)}95%,100%{opacity:0}}"
+           ".spin{transform-box:fill-box;transform-origin:center;animation:spin 3s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}")
+
+    def visual(x, y, w, h):
+        out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#151321"/>']
+        mx, mw = x + 16, w - 32
+        out.append(f'<g class="mail"><rect x="{mx}" y="{y + 16}" width="{mw}" height="62" rx="12" fill="#1F1B30" stroke="{LINE2}"/>'
+                   f'<circle cx="{mx + 22}" cy="{y + 47}" r="11" fill="{PINK}"/>' + t(mx + 22, y + 52, "S", "mb", 12, BG, "middle")
+                   + t(mx + 42, y + 41, "Sam  ·  1 new message", "m", 12, DIM)
+                   + t(mx + 42, y + 62, "Where's my order? It's been a week.", "b", 14, TEXT) + "</g>")
+        ry = y + 92
+        out.append(f'<g class="gen"><rect x="{mx}" y="{ry}" width="{mw}" height="{h - (ry - y) - 16}" rx="12" fill="#1A2034" stroke="{VIOLET}" stroke-opacity=".6"/>'
+                   + star(mx + 22, ry + 22, 8, "url(#brand)", "spin")
+                   + t(mx + 38, ry + 27, "ReplyGenie is drafting…", "m", 12, VIOLET) + "</g>")
+        for k, line in enumerate(reply):
+            lw = measure(line, "b", 14) + 4
+            ly = ry + 54 + k * 22
+            st, en = (.22 + k * .12), (.22 + k * .12 + .1)
+            out.append(f'<clipPath id="rl{k}"><rect x="{mx + 16}" y="{ly - 16}" width="0" height="22">'
+                       f'<animate attributeName="width" values="0;0;{lw:.0f};{lw:.0f};0" keyTimes="0;{st:.2f};{en:.2f};.94;1" dur="{C}s" repeatCount="indefinite"/></rect></clipPath>'
+                       f'<g clip-path="url(#rl{k})">' + t(mx + 16, ly, line, "b", 14, TEXT) + "</g>")
+        out.append(f'<g class="snd">' + chip(mx + mw - 82, y + h - 46, "send  ✓", GREEN) + "</g>")
+        return "".join(out)
+
+    return archive_tile("ar", "2024  ·  NLP  ·  DJANGO", "ReplyGenie",
+                        "A Django app that reads customer queries and drafts the replies.",
+                        visual, css, BRAND, "ReplyGenie, a Django app that drafts replies to customer queries")
+
+
 # =================================================================== capabilities
 def capabilities():
     PW, GAP, H = 384, 24, 590
@@ -801,7 +1076,13 @@ if __name__ == "__main__":
         "btn-email.svg": button("Email me", "kushwahapankaj1916@gmail.com", "gmail", "#EA4335"),
         "btn-linkedin.svg": button("LinkedIn", "in/kushwahapankaj", "linkedin"),
         "footer.svg": footer(),
+        "fun-facts.svg": fun_facts(),
+        "tile-dog.svg": tile_dog(),
+        "tile-fishery.svg": tile_fishery(),
+        "tile-replygenie.svg": tile_replygenie(),
     }
+    for theme in ("dark", "light"):
+        files[f"sub-earlier-{theme}.svg"] = subheader("Earlier", "experiments", "2024 — 2025  ·  WHERE IT STARTED", theme)
     heads = [("01", "What I", "do", "CAPABILITIES"), ("02", "Selected", "work", "PROJECTS"),
              ("03", "Tools I", "reach for", "TOOLKIT"), ("04", "A year of", "commits", "RESAMPLED DAILY"),
              ("05", "Say", "hello", "CONTACT")]
