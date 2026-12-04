@@ -1,628 +1,813 @@
-"""Draws the animated SVGs used by the profile README.
+"""Draws the animated SVGs for the profile README.
 
-Everything is plain SVG with CSS keyframes and SMIL, because GitHub shows
-README images through a proxy that strips scripts and external fonts.
-Run:  python scripts/build_assets.py   (writes into assets/)
+    ../.pdf-venv/bin/python scripts/build_assets.py      (needs fontTools + Pillow)
+
+Intros play once when the page loads; ambient motion (aurora, badges,
+tickers, demos) loops.
 """
 
+import math
 import random
-from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "assets"
+from kit import (AMBER, BG, BRAND, CREAM, CYAN, DIM, GREEN, HERE, INK, LINE, LINE2, MUTED, PANEL, PANEL2, PINK, RED,
+                 TEXT, VIOLET, aurora, blink_keyframes, colour_noise, esc, gradient, grain_pattern, measure,
+                 png_logo, star, svg, svg_logo, t, wrap)
+
+OUT = HERE.parent / "assets"
 OUT.mkdir(exist_ok=True)
+W, PAD = 1200, 56
+PCX, PCY, PR = 966, 334, 118   # hero portrait
 
-MONO = "ui-monospace, SFMono-Regular, 'JetBrains Mono', Menlo, Consolas, 'Liberation Mono', monospace"
-SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif"
-
-BG = "#0A0B14"
-PANEL = "#10121E"
-LINE = "#1F2338"
-TEXT = "#ECEDF7"
-MUTED = "#8E93B3"
-DIM = "#5B607D"
-PINK = "#F472B6"
-VIOLET = "#A78BFA"
-CYAN = "#22D3EE"
-AMBER = "#FBBF24"
-GREEN = "#34D399"
-RED = "#F87171"
-
-BASE_CSS = f"""
-text{{font-family:{SANS}}}
-.mono{{font-family:{MONO}}}
-"""
+RISE = ("@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}"
+        ".rise{animation:rise .9s cubic-bezier(.2,.8,.2,1) both}"
+        "@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+        ".draw{transform-box:fill-box;transform-origin:left;animation:draw 1.4s cubic-bezier(.6,0,.2,1) both}"
+        "@keyframes pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(3.2);opacity:0}}"
+        ".pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2s ease-out infinite}")
 
 
-def hex2rgb(h):
-    h = h.lstrip("#")
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+def card(w, h, cid, fill=BG, r=28):
+    clip = f'<clipPath id="{cid}"><rect width="{w}" height="{h}" rx="{r}"/></clipPath>'
+    rect = f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="{r}" fill="{fill}" stroke="{LINE}"/>'
+    return clip, rect
 
 
-def mix(stops, t):
-    """Colour at position t (0..1) along a list of hex stops."""
-    t = max(0.0, min(1.0, t))
-    seg = t * (len(stops) - 1)
-    i = min(int(seg), len(stops) - 2)
-    f = seg - i
-    a, b = hex2rgb(stops[i]), hex2rgb(stops[i + 1])
-    return "#%02x%02x%02x" % tuple(round(a[k] + (b[k] - a[k]) * f) for k in range(3))
+def pill(x, y, label, cls, size, color, stroke=LINE2, fill="none", ls=2, padx=16, h=34, extra=""):
+    w = measure(label, cls, size, ls) + 2 * padx - ls
+    return (f'<g{extra}><rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="{h / 2}" fill="{fill}" stroke="{stroke}"/>'
+            + t(x + padx, y + h / 2 + size * .36, label, cls, size, color, ls=ls) + "</g>"), w
 
 
-def esc(s):
-    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def svg(w, h, title, css, body, defs=""):
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
-        f'viewBox="0 0 {w} {h}" role="img" aria-label="{esc(title)}">'
-        f"<title>{esc(title)}</title>"
-        f"<defs>{defs}</defs><style>{BASE_CSS}{css}</style>{body}</svg>"
-    )
-
-
-def panel(w, h, x=0, y=0, r=26):
-    return (
-        f'<rect x="{x + .5}" y="{y + .5}" width="{w - 1}" height="{h - 1}" rx="{r}" '
-        f'fill="{BG}" stroke="{LINE}"/>'
-    )
-
-
-def dots_pattern(pid="dots", step=22, color="#171A2B"):
-    return (
-        f'<pattern id="{pid}" width="{step}" height="{step}" patternUnits="userSpaceOnUse">'
-        f'<circle cx="2" cy="2" r="1.1" fill="{color}"/></pattern>'
-    )
-
-
-# ---------------------------------------------------------------- pixel font
-GLYPHS = {
-    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
-    "J": ["00111", "00010", "00010", "00010", "00010", "10010", "01100"],
-    "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "W": ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
-}
-
-
-def pixel_text(text):
-    """Return (cells, columns) for text set in the 5x7 pixel font."""
-    cells, col = [], 0
-    for ch in text:
-        if ch == " ":
-            col += 3
-            continue
-        for r, row in enumerate(GLYPHS[ch]):
-            for c, bit in enumerate(row):
-                if bit == "1":
-                    cells.append((col + c, r))
-        col += 6
-    return cells, col - 1
-
-
-# ---------------------------------------------------------------- hero
+# =================================================================== hero
 def hero():
-    rnd = random.Random(7)
-    W, H, CYCLE = 1200, 420, 9
-    cells, cols = pixel_text("PANKAJ KUSHWAHA")
-    size, step = 10, 12
-    x0 = (W - cols * step) / 2
-    y0 = 112
+    H = 660
+    clip, frame = card(W, H, "hc")
+    ad, ab, ac = aurora(W, H, [(250, 170, 440, VIOLET, .45, 70, 40, 18), (1000, 560, 400, CYAN, .30, -60, -30, 22),
+                               (760, 60, 320, PINK, .26, -50, 40, 16)])
+    css = [RISE, ac]
 
-    variants = []
-    for _ in range(16):
-        dx, dy = rnd.uniform(-46, 46), rnd.uniform(-38, 38)
-        variants.append((dx, dy))
-    css = [f".c{{transform-box:fill-box;transform-origin:center;animation:{CYCLE}s cubic-bezier(.25,.7,.2,1) infinite both}}"]
-    for i, (dx, dy) in enumerate(variants):
-        css.append(
-            f"@keyframes v{i}{{0%{{transform:translate({dx:.0f}px,{dy:.0f}px) scale(.35);opacity:0}}"
-            f"9%{{opacity:.45}}"
-            f"17%{{transform:translate({dx * .5:.0f}px,{dy * .5:.0f}px) scale(.7);opacity:.16}}"
-            f"25%{{opacity:.6}}"
-            f"38%,88%{{transform:translate(0,0) scale(1);opacity:1}}"
-            f"100%{{transform:translate({dx:.0f}px,{dy:.0f}px) scale(.35);opacity:0}}}}"
-            f".v{i}{{animation-name:v{i}}}"
-        )
+    # top bar
+    lab, lab2 = "PANKAJ KUSHWAHA", "/  PORTFOLIO 2026"
+    top = t(PAD, 70, lab, "mb", 15, TEXT, ls=2.4) + t(PAD + measure(lab, "mb", 15, 2.4) + 12, 70, lab2, "m", 15, DIM, ls=2.4)
+    loc = "BASED IN BIRMINGHAM, UK"
+    lw = measure(loc, "m", 15, 2.4)
+    top += t(W - PAD, 70, loc, "m", 15, MUTED, "end", 2.4)
+    top += (f'<circle class="pulse" cx="{W - PAD - lw - 14}" cy="65" r="5" fill="{GREEN}"/>'
+            f'<circle cx="{W - PAD - lw - 14}" cy="65" r="5" fill="{GREEN}"/>')
+    top += f'<rect class="draw" x="{PAD}" y="98" width="{W - 2 * PAD}" height="1" fill="{LINE2}"/>'
 
-    name = []
-    for (c, r) in cells:
-        color = mix([PINK, VIOLET, CYAN], c / cols)
-        v = rnd.randrange(16)
-        d = rnd.uniform(0, .55)
-        name.append(
-            f'<rect class="c v{v}" style="animation-delay:{d:.2f}s" x="{x0 + c * step:.1f}" '
-            f'y="{y0 + r * step}" width="{size}" height="{size}" rx="2.2" fill="{color}"/>'
-        )
+    # the name: rises in, then denoises out of displacement noise
+    avail = PCX - PR - 56 - 30 - PAD
+    ls_k = -0.035
+    unit = max(measure(w, "d", 1) + ls_k * len(w) for w in ("Pankaj", "Kushwaha"))
+    size = min(176, avail / unit)
+    ls = ls_k * size
+    b1 = 136 + size * .70
+    b2 = b1 + size * .96
+    name = ""
+    for i, (word, base) in enumerate((("Pankaj", b1), ("Kushwaha", b2))):
+        name += (f'<g clip-path="url(#nl{i})"><g class="rise" style="animation-delay:{.25 + i * .14:.2f}s;animation-duration:1.3s">'
+                 + t(PAD - 6, base, word, "d", round(size), TEXT, ls=round(ls, 2)) + "</g></g>")
+    name_defs = "".join(
+        f'<clipPath id="nl{i}"><rect x="0" y="{base - size * .9:.0f}" width="{W}" height="{size * 1.15:.0f}"/></clipPath>'
+        for i, base in enumerate((b1, b2)))
+    name_defs += ('<filter id="dn" x="-10%" y="-20%" width="120%" height="140%">'
+                  '<feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="7"/>'
+                  '<feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G">'
+                  '<animate attributeName="scale" values="160;0" keySplines=".2 .8 .2 1" calcMode="spline" dur="2.4s" fill="freeze"/>'
+                  '<animate attributeName="scale" begin="4s" dur="11s" repeatCount="indefinite" '
+                  'values="0;0;26;0;0" keyTimes="0;.88;.91;.95;1"/></feDisplacementMap></filter>')
 
-    # background noise that fades out as the name resolves
+    # serif line with flowing colour
+    sy = b2 + 92
+    shine = ('<linearGradient id="shine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="700" y2="0" spreadMethod="reflect">'
+             f'<stop offset="0" stop-color="{TEXT}"/><stop offset=".35" stop-color="{VIOLET}"/>'
+             f'<stop offset=".65" stop-color="{CYAN}"/><stop offset="1" stop-color="{PINK}"/>'
+             '<animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="1400 0" dur="9s" repeatCount="indefinite"/>'
+             '</linearGradient>')
+    role = (f'<g class="rise" style="animation-delay:.9s">'
+            + t(PAD - 2, sy, "Generative AI engineer", "s", 64, "url(#shine)") + "</g>")
+    tags, x = "", PAD
+    for i, tag in enumerate(("DIFFUSION", "COMPUTER VISION", "AGENTIC SYSTEMS")):
+        p, w = pill(x, sy + 30, tag, "m", 14, MUTED, extra=f' class="rise" style="animation-delay:{1.15 + i * .12:.2f}s"')
+        tags += p
+        x += w + 12
+
+    # portrait: sampled out of colour noise, then a face detector finds me
+    cx, cy, pr = PCX, PCY, PR
+    r, orbit = pr + 26, pr + 56
+    ring_text = "DIFFUSION • COMPUTER VISION • AGENTS • " * 2
+    k = 2 * pr / 320  # portrait.jpg is 320 px square
+
+    def P(px, py):
+        return cx - pr + px * k, cy - pr + py * k
+
+    fx0, fy0 = P(110, 88)
+    fx1, fy1 = P(238, 252)
+    L = 16
+    corners = "".join(
+        f'<path d="M{x} {y + sy * L} V{y} H{x + sx * L}" stroke="{CYAN}" stroke-width="3" fill="none" stroke-linecap="round"/>'
+        for x, y, sx, sy in ((fx0, fy0, 1, 1), (fx1, fy0, -1, 1), (fx0, fy1, 1, -1), (fx1, fy1, -1, -1)))
+    marks = "".join(f'<circle cx="{P(a, b)[0]:.1f}" cy="{P(a, b)[1]:.1f}" r="3" fill="{CYAN}" stroke="{BG}" stroke-width="1"/>'
+                    for a, b in ((160, 142), (212, 142), (186, 180), (186, 210)))
     css.append(
-        f".n{{animation:{CYCLE}s linear infinite both}}"
-        "@keyframes n0{0%{opacity:.55}8%{opacity:.12}16%{opacity:.5}26%{opacity:.18}40%,86%{opacity:.04}100%{opacity:.55}}"
-        "@keyframes n1{0%{opacity:.15}6%{opacity:.5}14%{opacity:.1}22%{opacity:.45}40%,86%{opacity:.03}100%{opacity:.15}}"
-        "@keyframes n2{0%{opacity:.4}11%{opacity:.08}19%{opacity:.4}30%{opacity:.12}40%,86%{opacity:.05}100%{opacity:.4}}"
-        ".n0{animation-name:n0}.n1{animation-name:n1}.n2{animation-name:n2}"
-    )
-    noise = []
-    palette = [PINK, VIOLET, CYAN, AMBER, "#3B3F5C"]
-    for _ in range(260):
-        x, y = rnd.uniform(24, W - 34), rnd.uniform(24, H - 34)
-        s = rnd.choice([3, 4, 5, 6, 8])
-        noise.append(
-            f'<rect class="n n{rnd.randrange(3)}" style="animation-delay:{rnd.uniform(0, .6):.2f}s" '
-            f'x="{x:.0f}" y="{y:.0f}" width="{s}" height="{s}" rx="1" fill="{rnd.choice(palette)}"/>'
-        )
+        ".pn{animation:pnin 2.6s cubic-bezier(.3,.6,.2,1) forwards,pnl 12s 5s linear infinite}"
+        "@keyframes pnin{0%,15%{opacity:1}100%{opacity:0}}"
+        "@keyframes pnl{0%,88%{opacity:0}91%{opacity:.75}95%,100%{opacity:0}}"
+        ".fd{opacity:0;animation:fd 12s 3s ease infinite}"
+        "@keyframes fd{0%{opacity:0;transform:scale(1.25)}6%,70%{opacity:1;transform:scale(1)}76%,100%{opacity:0;transform:scale(1)}}"
+        ".fd{transform-box:fill-box;transform-origin:center}"
+        ".fl{opacity:0;animation:fl 12s 3.4s ease infinite}@keyframes fl{0%{opacity:0}6%,68%{opacity:1}74%,100%{opacity:0}}")
+    face_chip = chip(fx0, fy0 - 32, "pankaj  0.99", CYAN)
+    badge = (f'<g class="rise" style="animation-delay:.6s">'
+             f'<circle cx="{cx}" cy="{cy}" r="{orbit}" fill="none" stroke="{LINE2}" stroke-dasharray="2 9">'
+             f'<animateTransform attributeName="transform" type="rotate" from="360 {cx} {cy}" to="0 {cx} {cy}" dur="80s" repeatCount="indefinite"/></circle>'
+             f'<path id="ring" fill="none" d="M{cx - r} {cy} a{r} {r} 0 1 1 {2 * r} 0 a{r} {r} 0 1 1 {-2 * r} 0"/>'
+             f'<g><text class="mb" font-size="13" fill="{MUTED}">'
+             f'<textPath href="#ring" textLength="{2 * math.pi * r - 4:.1f}" lengthAdjust="spacing">{ring_text}</textPath></text>'
+             f'<animateTransform attributeName="transform" type="rotate" from="0 {cx} {cy}" to="360 {cx} {cy}" dur="36s" repeatCount="indefinite"/></g>'
+             f'<circle cx="{cx}" cy="{cy}" r="{pr + 5}" fill="none" stroke="url(#brand)" stroke-width="2"/>'
+             f'<g clip-path="url(#pc)"><rect x="{cx - pr}" y="{cy - pr}" width="{2 * pr}" height="{2 * pr}" fill="{PANEL2}"/>'
+             f'<g filter="url(#pz)">' + png_logo("portrait.jpg", cx - pr, cy - pr, 2 * pr) + "</g>"
+             + colour_noise(cx - pr, cy - pr, 2 * pr, 2 * pr, 6, 21, "pn") + "</g>"
+             f'<g class="fd">{corners}</g><g class="fl">{marks}{face_chip}</g>'
+             f'<g>{star(0, 0, 13, "url(#brand)")}<animateMotion dur="22s" repeatCount="indefinite" '
+             f'path="M{cx} {cy - orbit} a{orbit} {orbit} 0 1 1 -.1 0"/></g>'
+             "</g>")
+    portrait_defs = (f'<clipPath id="pc"><circle cx="{cx}" cy="{cy}" r="{pr}"/></clipPath>'
+                     '<filter id="pz" x="0" y="0" width="100%" height="100%">'
+                     '<feTurbulence type="fractalNoise" baseFrequency=".06" numOctaves="2" seed="5"/>'
+                     '<feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G">'
+                     '<animate attributeName="scale" values="90;0" keySplines=".3 .7 .2 1" calcMode="spline" dur="2.8s" fill="freeze"/>'
+                     '<animate attributeName="scale" begin="5s" dur="12s" repeatCount="indefinite" '
+                     'values="0;0;40;0;0" keyTimes="0;.88;.91;.95;1"/></feDisplacementMap></filter>')
 
-    # timestep counter
-    steps = [1000, 857, 714, 571, 428, 285, 142]
-    tick = 0.43
-    css.append(
-        ".tk{opacity:0}"
-        f".tk1{{animation:tk {CYCLE}s steps(1,end) infinite}}"
-        f"@keyframes tk{{0%{{opacity:1}}{tick / CYCLE * 100:.2f}%,100%{{opacity:0}}}}"
-        f".tk0{{animation:tk0 {CYCLE}s steps(1,end) infinite}}"
-        "@keyframes tk0{0%{opacity:0}33.4%{opacity:1}88%,100%{opacity:0}}"
-    )
-    counter = []
-    for i, s in enumerate(steps):
-        counter.append(
-            f'<text class="mono tk tk1" style="animation-delay:{i * tick:.2f}s" x="{W - 60}" y="66" '
-            f'text-anchor="end" font-size="15" fill="{MUTED}">t = {s:>4}</text>'
-        )
-    counter.append(
-        f'<text class="mono tk tk0" x="{W - 60}" y="66" text-anchor="end" font-size="15" fill="{GREEN}">t = 0  ✓</text>'
-    )
+    # ticker
+    ty = H - 84
+    items = ["Diffusion", "LoRA adapters", "Inpainting", "Multi-view generation", "Object detection",
+             "Segmentation", "Virtual try-on", "Agentic pipelines", "3D reconstruction"]
+    seq, x = [], 0
+    while x < 2 * W:
+        for it in items:
+            seq.append(t(x, ty + 51, it, "dm", 26, MUTED))
+            x += measure(it, "dm", 26) + 30
+            seq.append(star(x, ty + 42, 9, "url(#brand)"))
+            x += 30
+    span = x
+    tick = "".join(seq)
+    css.append(f"@keyframes tk{{from{{transform:translateX(0)}}to{{transform:translateX(-{span / 2:.1f}px)}}}}"
+               f".tk{{animation:tk 70s linear infinite}}")
+    # span covers two copies only if we repeat once more
+    ticker = (f'<rect x="0" y="{ty}" width="{W}" height="84" fill="{PANEL}" fill-opacity=".75"/>'
+              f'<rect x="0" y="{ty}" width="{W}" height="1" fill="{LINE2}"/>'
+              f'<g class="tk">{tick}<g transform="translate({span:.1f} 0)">{tick}</g></g>')
+    css[-1] = (f"@keyframes tk{{from{{transform:translateX(0)}}to{{transform:translateX(-{span:.1f}px)}}}}"
+               f".tk{{animation:tk 90s linear infinite}}")
 
-    # scan sweep, progress bar, subtitle
-    css.append(
-        f".sweep{{animation:sweep {CYCLE}s ease-in-out infinite}}"
-        "@keyframes sweep{0%,30%{transform:translateX(-260px);opacity:0}32%{opacity:1}46%{transform:translateX(1260px);opacity:1}47%,100%{transform:translateX(1260px);opacity:0}}"
-        f".bar{{transform-box:fill-box;transform-origin:left;animation:bar {CYCLE}s cubic-bezier(.3,.6,.2,1) infinite}}"
-        "@keyframes bar{0%{transform:scaleX(0)}38%,88%{transform:scaleX(1)}100%{transform:scaleX(0)}}"
-        f".sub{{animation:sub {CYCLE}s ease infinite}}"
-        "@keyframes sub{0%,34%{opacity:0;transform:translateY(8px)}44%,88%{opacity:1;transform:translateY(0)}96%,100%{opacity:0}}"
-        f".glow{{animation:glow {CYCLE}s ease-in-out infinite}}"
-        "@keyframes glow{0%,30%{opacity:.15}45%{opacity:.6}88%{opacity:.4}100%{opacity:.15}}"
+    defs = clip + ad + name_defs + portrait_defs + shine + BRAND + grain_pattern()
+    body = (frame + f'<g clip-path="url(#hc)">{ab}'
+            + top + f'<g filter="url(#dn)">{name}</g>' + role + tags + badge + ticker
+            + f'<rect width="{W}" height="{H}" fill="url(#grain)"/></g>')
+    return svg(W, H, "Pankaj Kushwaha, generative AI engineer", "".join(css), body, defs, ("d", "dm", "s", "m", "mb"))
+
+
+# =================================================================== intro
+def intro():
+    clip, _ = card(W, 10, "ic")
+    x0, width = 300, W - 300 - PAD
+    tokens = [("I build image pipelines that hold up in production:", "dm"), ("diffusion models that", "dm"),
+              ("generate,", "s"), ("vision models that", "dm"), ("see to the pixel,", "s"),
+              ("and agents that", "dm"), ("check their own work.", "s")]
+    sizes = {"dm": 38, "s": 46}
+    lh = 54
+    words = [(w, c) for txt, c in tokens for w in txt.split()]
+    space = measure(" ", "dm", 38)
+    lines, cur, cw = [], [], 0
+    for w, c in words:
+        ww = measure(w, c, sizes[c])
+        if cur and cw + space + ww > width:
+            lines.append(cur)
+            cur, cw = [], 0
+        cur.append((w, c, ww))
+        cw += (space if len(cur) > 1 else 0) + ww
+    lines.append(cur)
+    y = 108
+    out, k = [], 0
+    for line in lines:
+        x = x0
+        for (w, c, ww) in line:
+            fill = "url(#brandT)" if c == "s" else TEXT
+            out.append(f'<g class="rise" style="animation-delay:{.15 + k * .045:.2f}s">'
+                       + t(x, y, w, c, sizes[c], fill) + "</g>")
+            x += ww + space
+            k += 1
+        y += lh
+    statement_end = y - lh
+    facts = [("PREVIOUSLY", "Agentic AI assistants, LLM fine-tuning and four years of Django backends."),
+             ("STUDIED", "BSc Data Science and AI, First Class, University of East London."),
+             ("RECOGNITION", "BCS London Central Branch Prize. Top 10 final-year project out of 398.")]
+    fy = statement_end + 62
+    colw = (width - 2 * 32) / 3
+    fact_svg = f'<rect class="draw" style="animation-delay:.6s" x="{x0}" y="{fy - 28}" width="{width}" height="1" fill="{LINE2}"/>'
+    maxl = 0
+    for i, (lab, txt) in enumerate(facts):
+        fx = x0 + i * (colw + 32)
+        ls = wrap(txt, "b", 18, colw)
+        maxl = max(maxl, len(ls))
+        fact_svg += f'<g class="rise" style="animation-delay:{1 + i * .12:.2f}s">' + t(fx, fy + 6, lab, "m", 13, DIM, ls=2.2)
+        fact_svg += "".join(t(fx, fy + 38 + j * 27, l, "b", 18, MUTED) for j, l in enumerate(ls)) + "</g>"
+    H = int(fy + 38 + (maxl - 1) * 27 + 52)
+    clip, frame = card(W, H, "ic")
+    label = (t(PAD, 96, "(00)", "m", 15, DIM) + t(PAD, 122, "ABOUT", "mb", 15, TEXT, ls=2.4)
+             + star(PAD + 8, 160, 8, "url(#brand)"))
+    defs = clip + BRAND + gradient("brandT", [(0, PINK), (.5, VIOLET), (1, CYAN)], extra=' gradientUnits="userSpaceOnUse" x1="300" x2="1144"').replace('x1="0" y1="0" x2="1" y2="0" gradientUnits', 'y1="0" y2="0" gradientUnits')
+    ad, ab, ac = aurora(W, H, [(1100, 40, 320, VIOLET, .22, -60, 30, 20)], "ia")
+    body = frame + f'<g clip-path="url(#ic)">{ab}{label}{"".join(out)}{fact_svg}</g>'
+    return svg(W, H, "I build image pipelines that hold up in production: diffusion models that generate, vision models "
+               "that see to the pixel, and agents that check their own work.", RISE + ac, body, defs + ad, ("dm", "s", "b", "m", "mb"))
+
+
+# =================================================================== section headers
+def header(num, plain, accent, label, theme):
+    H = 150
+    if theme == "dark":
+        ink, mute, line = "#F0F3F6", "#9198A1", "#30363D"
+    else:
+        ink, mute, line = "#1F2328", "#59636E", "#D1D9E0"
+    size = 60
+    pw = measure(plain + " ", "d", size, -1.5)
+    css = RISE + ("@keyframes gl{0%{transform:translateX(-160px)}100%{transform:translateX(1360px)}}"
+                  ".gl{animation:gl 7s cubic-bezier(.6,0,.4,1) infinite}")
+    body = (
+        f'<g class="rise">' + t(2, 58, f"({num})", "m", 16, mute, ls=1) + "</g>"
+        + f'<clipPath id="hl"><rect y="40" width="{W}" height="100"/></clipPath>'
+        + f'<g clip-path="url(#hl)"><g class="rise" style="animation-delay:.1s;animation-duration:1.1s">'
+        + t(0, 122, plain, "d", size, ink, ls=-1.5) + t(pw, 122, accent, "s", size + 10, "url(#brand)") + "</g></g>"
+        + f'<g class="rise" style="animation-delay:.3s">' + t(W, 118, label, "m", 14, mute, "end", 2.4) + "</g>"
+        + f'<rect class="draw" style="animation-delay:.2s" y="145" width="{W}" height="1" fill="{line}"/>'
+        + f'<rect class="gl" y="144" width="140" height="3" rx="1.5" fill="url(#brand)"/>'
+    )
+    return svg(W, H, f"{plain} {accent}", css, body, BRAND, ("d", "s", "m"))
+
+
+# =================================================================== capabilities
+def capabilities():
+    PW, GAP, H = 384, 24, 590
+    VX, VY, VW, VH = 28, 78, 328, 300
+    css = [RISE]
+    defs = [BRAND, grain_pattern("g2", 72, 4)]
+    parts = []
+    specs = [
+        ("01", "GENERATE", "Diffusion & editing", "Conditioning, LoRA adapters, inpainting and multi-view generation."),
+        ("02", "SEE", "Detection & segmentation", "Datasets, object detection and pixel-accurate masks and matting."),
+        ("03", "REASON", "Agentic pipelines", "Planning, tool use and loops that check results before they ship."),
+    ]
+    visuals = [vis_generate, vis_see, vis_reason]
+    for i, ((n, lab, title, desc), fn) in enumerate(zip(specs, visuals)):
+        px = i * (PW + GAP)
+        clip = f'<clipPath id="cv{i}"><rect x="{px + VX}" y="{VY}" width="{VW}" height="{VH}" rx="18"/></clipPath>'
+        defs.append(clip)
+        vcss, vdefs, vbody = fn(px + VX, VY, VW, VH, i)
+        css.append(vcss)
+        defs.append(vdefs)
+        parts.append(
+            f'<g class="rise" style="animation-delay:{i * .15:.2f}s">'
+            f'<rect x="{px + .5}" y=".5" width="{PW - 1}" height="{H - 1}" rx="24" fill="{BG}" stroke="{LINE}"/>'
+            + t(px + 28, 50, f"{n} — {lab}", "m", 14, DIM, ls=2.2)
+            + f'<g clip-path="url(#cv{i})"><rect x="{px + VX}" y="{VY}" width="{VW}" height="{VH}" fill="{PANEL2}"/>{vbody}'
+            f'<rect x="{px + VX}" y="{VY}" width="{VW}" height="{VH}" fill="url(#g2)"/></g>'
+            f'<rect x="{px + VX + .5}" y="{VY + .5}" width="{VW - 1}" height="{VH - 1}" rx="18" fill="none" stroke="{LINE2}"/>'
+            + t(px + 28, 438, title, "d", round(min(29, VW / (measure(title, "d", 1) - .014 * len(title))), 1), TEXT, ls=-.4)
+            + "".join(t(px + 28, 474 + j * 28, l, "b", 18, MUTED) for j, l in enumerate(wrap(desc, "b", 18, VW)))
+            + "</g>")
+    return svg(W, H, "What I work on: diffusion and image editing, detection and segmentation, agentic pipelines",
+               "".join(css), "".join(parts), "".join(defs), ("d", "b", "m", "mb"))
+
+
+def vis_generate(x, y, w, h, i):
+    C = 8
+    hz = y + h * .62
+    scene = (
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#sky)"/>'
+        f'<circle cx="{x + w * .62}" cy="{hz - 6}" r="78" fill="url(#sunglow)"/>'
+        f'<circle cx="{x + w * .62}" cy="{hz - 6}" r="40" fill="url(#sun)"/>'
+        f'<path d="M{x} {hz} L{x + 40} {hz - 44} L{x + 92} {hz - 18} L{x + 150} {hz - 78} L{x + 214} {hz - 26} '
+        f'L{x + 262} {hz - 58} L{x + w} {hz - 20} L{x + w} {hz} Z" fill="#3B2C7E"/>'
+        f'<path d="M{x} {hz} L{x + 70} {hz - 24} L{x + 120} {hz - 8} L{x + 190} {hz - 40} L{x + 250} {hz - 6} '
+        f'L{x + w} {hz - 30} L{x + w} {hz} Z" fill="#22195A"/>'
+        f'<rect x="{x}" y="{hz}" width="{w}" height="{y + h - hz}" fill="url(#lake)"/>'
+        + "".join(f'<rect x="{x + w * .62 - 30 + k * 7}" y="{hz + 10 + k * 13}" width="{60 - k * 14}" height="3" rx="1.5" '
+                  f'fill="{AMBER}" opacity="{.7 - k * .14:.2f}"/>' for k in range(4))
     )
     defs = (
-        dots_pattern()
-        + f'<radialGradient id="g" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="{VIOLET}" stop-opacity=".35"/>'
-        f'<stop offset="1" stop-color="{VIOLET}" stop-opacity="0"/></radialGradient>'
-        '<linearGradient id="sw" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-        '<stop offset=".5" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-        f'<linearGradient id="pb" x1="0" x2="1"><stop offset="0" stop-color="{PINK}"/><stop offset=".5" stop-color="{VIOLET}"/>'
-        f'<stop offset="1" stop-color="{CYAN}"/></linearGradient>'
-        f'<clipPath id="clip"><rect width="{W}" height="{H}" rx="26"/></clipPath>'
+        f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#170F3D"/>'
+        f'<stop offset=".35" stop-color="#4E35A3"/><stop offset=".55" stop-color="#D864A6"/><stop offset=".62" stop-color="#FFB070"/></linearGradient>'
+        f'<radialGradient id="sun"><stop offset="0" stop-color="#FFF4C7"/><stop offset="1" stop-color="#FFB347"/></radialGradient>'
+        f'<radialGradient id="sunglow"><stop offset="0" stop-color="#FFC56B" stop-opacity=".6"/><stop offset="1" stop-color="#FFC56B" stop-opacity="0"/></radialGradient>'
+        f'<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A1F66"/><stop offset="1" stop-color="#0D0A24"/></linearGradient>'
+        f'<filter id="dz" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="4"/>'
+        f'<feDisplacementMap in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G">'
+        f'<animate attributeName="scale" values="70;70;0;0;70" keyTimes="0;.08;.5;.86;1" dur="{C}s" repeatCount="indefinite"/></feDisplacementMap></filter>'
     )
-    body = (
-        panel(W, H)
-        + f'<g clip-path="url(#clip)"><rect width="{W}" height="{H}" fill="url(#dots)"/>'
-        + f'<ellipse class="glow" cx="{W / 2}" cy="160" rx="560" ry="170" fill="url(#g)"/>'
-        + "".join(noise)
-        + f'<text class="mono" x="60" y="66" font-size="15" fill="{MUTED}">'
-        f'<tspan fill="{VIOLET}">sample</tspan>(prompt=<tspan fill="{AMBER}">"pankaj"</tspan>, steps=1000)</text>'
-        + "".join(counter)
-        + "".join(name)
-        + f'<rect class="sweep" x="0" y="{y0 - 14}" width="200" height="{7 * step + 24}" fill="url(#sw)"/>'
-        + f'<g class="sub"><text x="{W / 2}" y="268" text-anchor="middle" font-size="27" font-weight="600" fill="{TEXT}">'
-        "Generative AI engineer</text>"
-        f'<text class="mono" x="{W / 2}" y="303" text-anchor="middle" font-size="16" fill="{MUTED}">'
-        f'diffusion <tspan fill="{DIM}">·</tspan> computer vision <tspan fill="{DIM}">·</tspan> '
-        f'agentic pipelines <tspan fill="{DIM}">·</tspan> Birmingham, UK</text></g>'
-        + f'<rect x="60" y="352" width="{W - 120}" height="3" rx="1.5" fill="{LINE}"/>'
-        + f'<rect class="bar" x="60" y="352" width="{W - 120}" height="3" rx="1.5" fill="url(#pb)"/>'
-        + f'<text class="mono" x="60" y="381" font-size="13" fill="{DIM}">noise</text>'
-        + f'<text class="mono" x="{W - 60}" y="381" text-anchor="end" font-size="13" fill="{DIM}">signal</text>'
-        + "</g>"
-    )
-    return svg(W, H, "Pankaj Kushwaha, generative AI engineer", "".join(css), body, defs)
+    css = (f".nz{{animation:nz {C}s linear infinite}}@keyframes nz{{0%,8%{{opacity:1}}50%,86%{{opacity:0}}100%{{opacity:1}}}}"
+           + blink_keyframes("s0", [(0, 12), (88, 100)]) + blink_keyframes("s1", [(12, 22)]) + blink_keyframes("s2", [(22, 32)])
+           + blink_keyframes("s3", [(32, 42)]) + blink_keyframes("s4", [(42, 50)]) + blink_keyframes("s5", [(50, 88)])
+           + "".join(f".s{k}{{opacity:0;animation:s{k} {C}s steps(1,end) infinite}}" for k in range(6)))
+    steps = ["t = 1000", "t = 750", "t = 500", "t = 250", "t = 50", "t = 0  ✓"]
+    chips = ""
+    for k, s in enumerate(steps):
+        col = GREEN if k == 5 else TEXT
+        chips += (f'<g class="s{k}"><rect x="{x + 14}" y="{y + 14}" width="{measure(s, "mb", 14) + 24:.0f}" height="30" rx="15" '
+                  f'fill="{BG}" fill-opacity=".72" stroke="{LINE2}"/>' + t(x + 26, y + 34, s, "mb", 14, col) + "</g>")
+    body = (f'<g filter="url(#dz)">{scene}</g>' + colour_noise(x, y, w, h, 5, 3, "nz", ' opacity="1"') + chips)
+    return css, defs, body
 
 
-# ---------------------------------------------------------------- capabilities
-def sunset_color(c, r, cols, rows):
-    """A tiny sunset: sky, sun, two mountain ridges."""
-    x, y = (c + .5) / cols, (r + .5) / rows
-    sun = ((x - .62) ** 2 + ((y - .52) * 1.3) ** 2) ** .5
-    ridge1 = .66 + .16 * abs(((x * 2.2) % 1) - .5)
-    ridge2 = .80 + .10 * abs(((x * 3.1 + .3) % 1) - .5)
-    if y > ridge2:
-        return "#1B1840"
-    if y > ridge1:
-        return "#3A2E7A"
-    if sun < .17:
-        return mix([AMBER, "#FDE68A"], 1 - sun / .17)
-    return mix(["#2E1B5E", VIOLET, PINK, "#FDA47A"], y / .75)
-
-
-def capabilities():
-    rnd = random.Random(11)
-    W, H, PW, GAP = 1200, 372, 376, 36
-    CYC = 8
-    css = [
-        f".fl{{animation:fl 1.1s steps(2,end) infinite}}@keyframes fl{{0%{{opacity:.85}}50%{{opacity:.35}}100%{{opacity:.85}}}}",
-        f".rv{{opacity:0;animation:rv {CYC}s ease infinite both}}"
-        "@keyframes rv{0%{opacity:0}5%{opacity:1}78%{opacity:1}84%,100%{opacity:0}}",
-        f".scan{{animation:scan 6s linear infinite}}@keyframes scan{{0%{{transform:translateY(0);opacity:0}}5%{{opacity:1}}38%{{transform:translateY(176px);opacity:1}}40%,100%{{transform:translateY(176px);opacity:0}}}}",
-        ".box{stroke-dasharray:520;animation:box 6s ease infinite both}"
-        "@keyframes box{0%{stroke-dashoffset:520;opacity:1}12%{stroke-dashoffset:0}88%{stroke-dashoffset:0;opacity:1}96%,100%{stroke-dashoffset:0;opacity:0}}",
-        ".chip{animation:chip 6s ease infinite both}"
-        "@keyframes chip{0%,10%{opacity:0;transform:translateY(4px)}16%,88%{opacity:1;transform:translateY(0)}96%,100%{opacity:0}}",
-        ".mask{animation:mask 6s ease infinite both}"
-        "@keyframes mask{0%,14%{opacity:0}24%,86%{opacity:.55}96%,100%{opacity:0}}",
-        ".node{animation:node 6s ease infinite both}"
-        "@keyframes node{0%,100%{stroke:#2A2F4A}4%,14%{stroke:#A78BFA}}",
-    ]
-    defs = dots_pattern("d2", 18, "#151829")
-    parts = []
-
-    # --- panel 1: diffusion
-    px = 0
-    cols, rows, cs, cg = 12, 9, 18, 2
-    gw, gh = cols * (cs + cg) - cg, rows * (cs + cg) - cg
-    gx, gy = px + (PW - gw) / 2, 66
-    noise_cols = [PINK, VIOLET, CYAN, AMBER, "#2A2E48", "#4B4F70", GREEN]
-    g = []
-    for r in range(rows):
-        for c in range(cols):
-            x, y = gx + c * (cs + cg), gy + r * (cs + cg)
-            g.append(
-                f'<rect class="fl" style="animation-delay:{rnd.uniform(0, 1.1):.2f}s" x="{x}" y="{y}" '
-                f'width="{cs}" height="{cs}" rx="3" fill="{rnd.choice(noise_cols)}"/>'
-            )
-    # reveal in a soft diagonal wave plus jitter, like a denoising schedule
-    for r in range(rows):
-        for c in range(cols):
-            x, y = gx + c * (cs + cg), gy + r * (cs + cg)
-            d = .6 + (c + r) / (cols + rows) * 2.2 + rnd.uniform(0, .9)
-            g.append(
-                f'<rect class="rv" style="animation-delay:{d:.2f}s" x="{x}" y="{y}" '
-                f'width="{cs}" height="{cs}" rx="3" fill="{sunset_color(c, r, cols, rows)}"/>'
-            )
-    parts.append(cap_panel(px, PW, H, "01 / generate", "Diffusion &amp; editing",
-                           "conditioning · LoRA · inpainting", "".join(g)))
-
-    # --- panel 2: vision
-    px = PW + GAP
-    sx, sy, sw, sh = px + 38, 62, PW - 76, 184
-    flower = flower_shape(sx + 92, sy + 92, 30, PINK, "#FDE68A")
-    leaf = (f'<path d="M{sx + 214} {sy + 150} C {sx + 196} {sy + 96}, {sx + 238} {sy + 52}, {sx + 280} {sy + 44} '
-            f'C {sx + 284} {sy + 98}, {sx + 254} {sy + 146}, {sx + 214} {sy + 150} Z" fill="{GREEN}"/>'
-            f'<path d="M{sx + 216} {sy + 146} L {sx + 274} {sy + 54}" stroke="#0F5F44" stroke-width="2"/>')
-    vis = [
-        f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="14" fill="{PANEL}"/>',
-        f'<rect x="{sx}" y="{sy}" width="{sw}" height="{sh}" rx="14" fill="url(#d2)"/>',
-        flower, leaf,
-        f'<g class="mask" style="animation-delay:.2s">{flower_shape(sx + 92, sy + 92, 30, CYAN, CYAN)}</g>',
-        f'<rect class="scan" x="{sx + 8}" y="{sy + 4}" width="{sw - 16}" height="2" fill="{CYAN}"/>',
-        f'<rect class="box" style="animation-delay:2.3s" x="{sx + 44}" y="{sy + 42}" width="96" height="100" rx="6" fill="none" stroke="{CYAN}" stroke-width="2.2"/>',
-        f'<rect class="box" style="animation-delay:2.7s" x="{sx + 192}" y="{sy + 36}" width="100" height="122" rx="6" fill="none" stroke="{AMBER}" stroke-width="2.2"/>',
-        chip(sx + 44, sy + 20, "flower 0.97", CYAN, 2.4),
-        chip(sx + 192, sy + 14, "leaf 0.94", AMBER, 2.8),
-    ]
-    parts.append(cap_panel(px, PW, H, "02 / see", "Detection &amp; segmentation",
-                           "datasets · detection · pixel-accurate masks", "".join(vis)))
-
-    # --- panel 3: agents
-    px = 2 * (PW + GAP)
-    ox, oy = px + 18, 70
-    nodes = {
-        "brief": (ox, oy + 10), "plan": (ox + 98, oy + 10), "tools": (ox + 196, oy + 10),
-        "judge": (ox + 196, oy + 112), "result": (ox + 58, oy + 112),
-    }
-    nw, nh = 80, 40
-    ctr = {k: (x + nw / 2, y + nh / 2) for k, (x, y) in nodes.items()}
-    a = []
-    edge = f'stroke="#2E3352" stroke-width="2" fill="none"'
-    a.append(f'<path d="M{ctr["brief"][0] + nw / 2} {ctr["brief"][1]} H{ctr["plan"][0] - nw / 2}" {edge}/>')
-    a.append(f'<path d="M{ctr["plan"][0] + nw / 2} {ctr["plan"][1]} H{ctr["tools"][0] - nw / 2}" {edge}/>')
-    a.append(f'<path d="M{ctr["tools"][0]} {ctr["tools"][1] + nh / 2} V{ctr["judge"][1] - nh / 2}" {edge}/>')
-    a.append(f'<path d="M{ctr["judge"][0] - nw / 2} {ctr["judge"][1]} H{ctr["result"][0] + nw / 2}" {edge}/>')
-    retry = (f'M{ctr["judge"][0] + nw / 2} {ctr["judge"][1]} C {ctr["judge"][0] + 78} {ctr["judge"][1]}, '
-             f'{ctr["tools"][0] + 78} {ctr["tools"][1]}, {ctr["tools"][0] + nw / 2} {ctr["tools"][1]}')
-    a.append(f'<path d="{retry}" stroke="{AMBER}" stroke-opacity=".55" stroke-width="2" stroke-dasharray="5 6" fill="none"/>')
-    a.append(f'<text class="mono" x="{ctr["tools"][0] + 64}" y="{(ctr["tools"][1] + ctr["judge"][1]) / 2 + 4}" font-size="12" fill="{AMBER}">retry</text>')
-    delays = {"brief": 0, "plan": .55, "tools": 1.1, "judge": 1.7, "result": 4.4}
-    for k, (x, y) in nodes.items():
-        col = GREEN if k == "result" else TEXT
-        a.append(
-            f'<rect class="node" style="animation-delay:{delays[k]}s" x="{x}" y="{y}" width="{nw}" height="{nh}" rx="12" '
-            f'fill="{PANEL}" stroke="#2A2F4A" stroke-width="1.6"/>'
-            f'<text class="mono" x="{x + nw / 2}" y="{y + 25}" text-anchor="middle" font-size="14" fill="{col}">{k}</text>'
-        )
-    # the travelling token: brief > plan > tools > judge > (retry) tools > judge > result
-    b, p, t, j, r = (ctr[k] for k in ("brief", "plan", "tools", "judge", "result"))
-    route = (f'M{b[0]} {b[1]} L{p[0]} {p[1]} L{t[0]} {t[1]} L{j[0]} {j[1]} '
-             f'C {j[0] + 78} {j[1]}, {t[0] + 78} {t[1]}, {t[0]} {t[1]} L{j[0]} {j[1]} L{r[0]} {r[1]}')
-    a.append(
-        f'<circle r="6" fill="{CYAN}"><animateMotion dur="6s" repeatCount="indefinite" path="{route}" '
-        'keyPoints="0;1;1" keyTimes="0;.8;1" calcMode="linear"/>'
-        '<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.8;.86;1" dur="6s" repeatCount="indefinite"/></circle>'
-    )
-    a.append(
-        f'<text class="mono" x="{r[0]}" y="{r[1] + 48}" text-anchor="middle" font-size="13" fill="{GREEN}" opacity="0">✓ passes checks'
-        '<animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.78;.82;.96;1" dur="6s" repeatCount="indefinite"/></text>'
-    )
-    parts.append(cap_panel(px, PW, H, "03 / reason", "Agentic pipelines",
-                           "planning · tool use · self-checking loops", "".join(a)))
-
-    return svg(W, H, "What I work on: diffusion and image editing, detection and segmentation, agentic pipelines",
-               "".join(css), "".join(parts), defs)
-
-
-def cap_panel(px, pw, h, label, title, sub, inner):
-    return (
-        panel(pw, h, px, 0, 22)
-        + f'<text class="mono" x="{px + 26}" y="38" font-size="13" fill="{DIM}">{label}</text>'
-        + inner
-        + f'<text x="{px + 26}" y="{h - 58}" font-size="21" font-weight="600" fill="{TEXT}">{title}</text>'
-        + f'<text class="mono" x="{px + 26}" y="{h - 30}" font-size="13" fill="{MUTED}">{sub}</text>'
-    )
-
-
-def flower_shape(cx, cy, r, petal, centre):
+def flower(cx, cy, r, petal, centre):
     out = []
-    for k in range(5):
-        import math
-        ang = k * 72 * math.pi / 180 - math.pi / 2
-        out.append(f'<circle cx="{cx + math.cos(ang) * r * .62:.1f}" cy="{cy + math.sin(ang) * r * .62:.1f}" r="{r * .5:.1f}" fill="{petal}"/>')
-    out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * .34:.1f}" fill="{centre}"/>')
+    for k in range(6):
+        a = k * 60 * math.pi / 180
+        out.append(f'<ellipse cx="{cx + math.cos(a) * r * .58:.1f}" cy="{cy + math.sin(a) * r * .58:.1f}" rx="{r * .46:.1f}" '
+                   f'ry="{r * .32:.1f}" transform="rotate({k * 60} {cx + math.cos(a) * r * .58:.1f} {cy + math.sin(a) * r * .58:.1f})" fill="{petal}"/>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="{r * .3:.1f}" fill="{centre}"/>')
     return "".join(out)
 
 
-def chip(x, y, label, color, delay, dur_class="chip"):
-    w = len(label) * 7.3 + 16
-    return (
-        f'<g class="{dur_class}" style="animation-delay:{delay}s"><rect x="{x}" y="{y}" width="{w:.0f}" height="19" rx="5" fill="{color}"/>'
-        f'<text class="mono" x="{x + 8}" y="{y + 14}" font-size="12" font-weight="700" fill="{BG}">{label}</text></g>'
-    )
+def leaf(x, y, s, rot, fill="#3FBF7F", vein="#1F7A4D"):
+    return (f'<g transform="translate({x} {y}) rotate({rot}) scale({s})">'
+            f'<path d="M0 0 C 18 -40, 70 -58, 110 -50 C 100 -10, 60 22, 0 0 Z" fill="{fill}"/>'
+            f'<path d="M2 -1 C 40 -18, 70 -32, 106 -48" stroke="{vein}" stroke-width="2" fill="none"/>'
+            "</g>")
 
 
-# ---------------------------------------------------------------- project cards
-def text_block(x, y, lines, size, color, lh, cls=""):
-    c = f' class="{cls}"' if cls else ""
-    return "".join(
-        f'<text{c} x="{x}" y="{y + i * lh}" font-size="{size}" fill="{color}">{l}</text>' for i, l in enumerate(lines)
+def chip(x, y, label, color, cls="", delay=0, ink=BG):
+    w = measure(label, "mb", 13) + 18
+    c = f' class="{cls}" style="animation-delay:{delay}s"' if cls else ""
+    return (f'<g{c}><rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="24" rx="6" fill="{color}"/>'
+            + t(x + 9, y + 16.5, label, "mb", 13, ink) + "</g>")
+
+
+def vis_see(x, y, w, h, i):
+    C = 7
+    css = (f".sc{{animation:sc {C}s linear infinite}}@keyframes sc{{0%{{transform:translateY(0);opacity:0}}4%{{opacity:1}}"
+           f"30%{{transform:translateY({h - 8}px);opacity:1}}32%,100%{{transform:translateY({h - 8}px);opacity:0}}}}"
+           f".bx{{stroke-dasharray:600;animation:bx {C}s ease infinite both}}"
+           "@keyframes bx{0%,28%{stroke-dashoffset:600;opacity:1}40%{stroke-dashoffset:0}88%{stroke-dashoffset:0;opacity:1}95%,100%{opacity:0}}"
+           f".ch{{animation:ch {C}s ease infinite both}}@keyframes ch{{0%,34%{{opacity:0;transform:translateY(5px)}}40%,88%{{opacity:1;transform:none}}95%,100%{{opacity:0}}}}"
+           f".mk{{animation:mk {C}s ease infinite both}}@keyframes mk{{0%,40%{{opacity:0}}50%,86%{{opacity:.5}}95%,100%{{opacity:0}}}}")
+    defs = (f'<linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12313A"/>'
+            f'<stop offset="1" stop-color="#0B1A1F"/></linearGradient>')
+    fx, fy = x + 92, y + 108
+    bx, by = x + 236, y + 214
+    scene = (
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#gh)"/>'
+        f'<path d="M{fx} {fy + 20} C {fx + 6} {fy + 90}, {fx - 10} {fy + 150}, {fx} {y + h}" stroke="#2F8F5B" stroke-width="5" fill="none"/>'
+        + leaf(fx, fy + 120, .75, -20) + leaf(fx, fy + 150, .62, 200)
+        + flower(fx, fy, 40, "#FF9BD2", AMBER)
+        + leaf(x + 186, y + 128, 1.05, -38, "#4CC38A", "#237A50")
+        + f'<path d="M{bx - 24} {by - 6} C {bx - 24} {by + 26}, {bx} {by + 40}, {bx} {by + 40} C {bx} {by + 40}, {bx + 24} {by + 26}, {bx + 24} {by - 6} '
+          f'C {bx + 24} {by - 22}, {bx - 24} {by - 22}, {bx - 24} {by - 6} Z" fill="#F0435A"/>'
+        + "".join(f'<circle cx="{bx + dx}" cy="{by + dy}" r="1.6" fill="#FFE08A"/>'
+                  for dx, dy in ((-10, -2), (6, -6), (-4, 10), (10, 8), (0, 22), (-14, 12)))
+        + f'<path d="M{bx - 14} {by - 16} L {bx} {by - 30} L {bx + 14} {by - 16} Z" fill="#2F8F5B"/>'
     )
+    mask = f'<g class="mk">{flower(fx, fy, 40, CYAN, CYAN)}</g>'
+    boxes = (
+        f'<rect class="bx" x="{fx - 50}" y="{fy - 50}" width="100" height="100" rx="8" fill="none" stroke="{CYAN}" stroke-width="2.4"/>'
+        f'<rect class="bx" style="animation-delay:.35s" x="{x + 176}" y="{y + 52}" width="126" height="86" rx="8" fill="none" stroke="{GREEN}" stroke-width="2.4"/>'
+        f'<rect class="bx" style="animation-delay:.7s" x="{bx - 34}" y="{by - 40}" width="68" height="88" rx="8" fill="none" stroke="{AMBER}" stroke-width="2.4"/>'
+        + chip(fx - 50, fy - 80, "flower 0.97", CYAN, "ch")
+        + chip(x + 176, y + 22, "leaf 0.94", GREEN, "ch", .35)
+        + chip(bx - 34 - 40, by - 70, "berry 0.91", AMBER, "ch", .7)
+    )
+    scan = f'<rect class="sc" x="{x}" y="{y + 4}" width="{w}" height="2" fill="{CYAN}"/><rect class="sc" x="{x}" y="{y - 36}" width="{w}" height="40" fill="url(#scg)"/>'
+    defs += (f'<linearGradient id="scg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{CYAN}" stop-opacity="0"/>'
+             f'<stop offset="1" stop-color="{CYAN}" stop-opacity=".25"/></linearGradient>')
+    return css, defs, scene + mask + scan + boxes
+
+
+def vis_reason(x, y, w, h, i):
+    C = 7
+    cx = x + w / 2 - 10
+    nw, nh = 170, 42
+    names = ["brief", "plan", "tools", "judge", "result"]
+    ys = [y + 22 + k * 56 for k in range(5)]
+    css = []
+    windows = {"brief": [(0, 7)], "plan": [(9, 17)], "tools": [(19, 27), (55, 63)], "judge": [(29, 37), (65, 73)], "result": [(78, 98)]}
+    body = []
+    for k in range(4):
+        body.append(f'<rect x="{cx - 1}" y="{ys[k] + nh}" width="2" height="{56 - nh}" fill="{LINE2}"/>')
+    jy, ty_ = ys[3] + nh / 2, ys[2] + nh / 2
+    r_path = f'M{cx + nw / 2} {jy} C {cx + nw / 2 + 70} {jy}, {cx + nw / 2 + 70} {ty_}, {cx + nw / 2} {ty_}'
+    body.append(f'<path d="{r_path}" stroke="{AMBER}" stroke-width="2" stroke-dasharray="5 6" fill="none" opacity=".8"/>')
+    lx = cx + nw / 2 + 64
+    body.append(f'<text class="m" font-size="13" fill="{AMBER}" text-anchor="middle" x="{lx}" y="{(jy + ty_) / 2}" '
+                f'transform="rotate(90 {lx} {(jy + ty_) / 2})" letter-spacing="1.5">retry</text>')
+    for k, n in enumerate(names):
+        hl = GREEN if n == "result" else VIOLET
+        css.append(blink_keyframes(f"h{n}", windows[n]) + f".h{n}{{opacity:0;animation:h{n} {C}s steps(1,end) infinite}}")
+        body.append(f'<rect x="{cx - nw / 2}" y="{ys[k]}" width="{nw}" height="{nh}" rx="12" fill="{BG}" stroke="{LINE2}" stroke-width="1.5"/>')
+        body.append(f'<rect class="h{n}" x="{cx - nw / 2}" y="{ys[k]}" width="{nw}" height="{nh}" rx="12" fill="{hl}" fill-opacity=".14" stroke="{hl}" stroke-width="1.8"/>')
+        body.append(f'<circle cx="{cx - nw / 2 + 20}" cy="{ys[k] + nh / 2}" r="4" fill="{GREEN if n == "result" else DIM}"/>')
+        body.append(t(cx - nw / 2 + 36, ys[k] + nh / 2 + 6, n, "m", 16, TEXT))
+    css.append(blink_keyframes("jx", [(31, 44)]) + f".jx{{opacity:0;animation:jx {C}s steps(1,end) infinite}}")
+    css.append(blink_keyframes("jo", [(67, 98)]) + f".jo{{opacity:0;animation:jo {C}s steps(1,end) infinite}}")
+    body.append(f'<g class="jx">' + chip(cx - nw / 2 - 8 - measure("✗ off", "mb", 13) - 18, ys[3] + 9, "✗ off", RED, ink=BG) + "</g>")
+    body.append(f'<g class="jo">' + chip(cx - nw / 2 - 8 - measure("✓ pass", "mb", 13) - 18, ys[3] + 9, "✓ pass", GREEN) + "</g>")
+    c = [(cx, ys[k] + nh / 2) for k in range(5)]
+    route = (f"M{c[0][0]} {c[0][1]} L{c[1][0]} {c[1][1]} L{c[2][0]} {c[2][1]} L{c[3][0]} {c[3][1]} "
+             f"L{cx + nw / 2} {jy} C {cx + nw / 2 + 70} {jy}, {cx + nw / 2 + 70} {ty_}, {cx + nw / 2} {ty_} "
+             f"L{c[2][0]} {c[2][1]} L{c[3][0]} {c[3][1]} L{c[4][0]} {c[4][1]}")
+    body.append(f'<circle r="7" fill="{CYAN}"><animateMotion dur="{C}s" repeatCount="indefinite" path="{route}" '
+                'keyPoints="0;1;1" keyTimes="0;.78;1" calcMode="linear"/>'
+                '<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.78;.8;1" dur="7s" repeatCount="indefinite"/></circle>')
+    return "".join(css), "", "".join(body)
+
+
+# =================================================================== project cards
+def mallow_logo(x, y, s, blink=True):
+    k = s / 64
+    eyes = (f'<g class="{"mlook" if blink else ""}"><rect class="{"meye" if blink else ""}" x="19.5" y="20" width="8" height="15" rx="4" fill="#f4f4f2"/>'
+            f'<rect class="{"meye" if blink else ""}" x="36.5" y="20" width="8" height="15" rx="4" fill="#f4f4f2"/></g>')
+    return f'<g transform="translate({x} {y}) scale({k:.3f})"><circle cx="32" cy="32" r="30" fill="#161614"/>{eyes}</g>'
 
 
 def card_mallow():
-    rnd = random.Random(3)
-    W, H, CYC = 1200, 320, 8
-    css = [
-        f".tile{{transform-box:fill-box;transform-origin:center;animation:tile {CYC}s cubic-bezier(.3,1.4,.5,1) infinite both}}"
-        "@keyframes tile{0%{opacity:0;transform:scale(.6)}4%{opacity:1;transform:scale(1)}82%{opacity:1;transform:scale(1)}88%,100%{opacity:0;transform:scale(.9)}}",
-        f".bb{{stroke-dasharray:240;animation:bb {CYC}s ease infinite both}}"
-        "@keyframes bb{0%{stroke-dashoffset:240}6%,82%{stroke-dashoffset:0;opacity:1}88%,100%{opacity:0}}",
-        f".rej{{animation:rej {CYC}s ease infinite both}}"
-        "@keyframes rej{0%,30%{opacity:1}36%,82%{opacity:.18}88%,100%{opacity:0}}",
-        f".ok{{animation:ok {CYC}s ease infinite both}}"
-        "@keyframes ok{0%,22%{opacity:0;transform:scale(.4)}28%,82%{opacity:1;transform:scale(1)}88%,100%{opacity:0}}",
-        ".ok{transform-box:fill-box;transform-origin:center}",
-        f".exp{{animation:exp {CYC}s ease infinite both}}"
-        "@keyframes exp{0%,62%{opacity:.25}68%,86%{opacity:1}92%,100%{opacity:.25}}",
-        ".caret{animation:caret 1s steps(1,end) infinite}@keyframes caret{50%{opacity:0}}",
-    ]
-    defs = dots_pattern("d3", 22) + f'<clipPath id="cm"><rect width="{W}" height="{H}" rx="26"/></clipPath>'
-    left = (
-        f'<text class="mono" x="56" y="66" font-size="14" fill="{CYAN}">FEATURED  ·  mallow.host</text>'
-        f'<text x="54" y="122" font-size="50" font-weight="700" fill="{TEXT}">Mallow</text>'
-        f'<text x="56" y="158" font-size="21" fill="{TEXT}">The AI agent for vision datasets</text>'
-        + text_block(56, 198, [
-            "Describe what your model should learn to see. Mallow",
-            "plans the classes, finds real images, has AI review the",
-            "labels and exports a dataset that is ready to train.",
-        ], 16, MUTED, 24)
-        + f'<text class="mono" x="56" y="286" font-size="15" fill="{CYAN}">Try it at mallow.host  →</text>'
-    )
-    # right: prompt bar, tiles, export chip
-    rx = 620
-    prompt = '“ripe vs unripe strawberries”'
-    right = [
-        f'<rect x="{rx}" y="40" width="530" height="44" rx="12" fill="{PANEL}" stroke="{LINE}"/>',
-        f'<text class="mono" x="{rx + 16}" y="68" font-size="15" fill="{VIOLET}">›</text>',
-        f'<clipPath id="type"><rect x="{rx + 34}" y="48" width="0" height="30">'
-        f'<animate attributeName="width" values="0;300;300;0" keyTimes="0;.16;.9;1" dur="{CYC}s" repeatCount="indefinite"/></rect></clipPath>',
-        f'<text class="mono" clip-path="url(#type)" x="{rx + 34}" y="68" font-size="15" fill="{TEXT}">{prompt}</text>',
-        f'<rect class="caret" x="{rx + 34}" y="54" width="2" height="18" fill="{TEXT}">'
-        f'<animate attributeName="x" values="{rx + 34};{rx + 334};{rx + 334};{rx + 34}" keyTimes="0;.16;.9;1" dur="{CYC}s" repeatCount="indefinite"/></rect>',
-    ]
-    tw, th, gap = 78, 70, 12
-    rejected = {3, 8}
-    for i in range(12):
-        r, c = divmod(i, 6)
-        x, y = rx + c * (tw + gap), 104 + r * (th + gap)
+    rnd = random.Random(5)
+    C = 10
+    lx, colw = PAD, 470
+    wx, wy, ww = 600, 36, 1200 - 600 - 36
+    css = [RISE,
+           ".meye{transform-box:fill-box;transform-origin:center;animation:mblink 4.5s infinite}"
+           "@keyframes mblink{0%,46%,52%,100%{transform:scaleY(1)}49%{transform:scaleY(.12)}}"
+           ".mlook{animation:mlook 7s ease-in-out infinite}@keyframes mlook{0%,35%{transform:translateX(0)}42%,62%{transform:translateX(3px)}70%,100%{transform:translateX(0)}}",
+           f".tile{{transform-box:fill-box;transform-origin:center;animation:tile {C}s cubic-bezier(.3,1.4,.5,1) infinite both}}"
+           "@keyframes tile{0%{opacity:0;transform:scale(.6)}4%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(1)}86%,100%{opacity:0;transform:scale(.92)}}",
+           f".bb{{stroke-dasharray:300;animation:bb {C}s ease infinite both}}"
+           "@keyframes bb{0%,8%{stroke-dashoffset:300}16%,80%{stroke-dashoffset:0;opacity:1}86%,100%{opacity:0}}",
+           f".rej{{animation:rej {C}s ease infinite both}}@keyframes rej{{0%,30%{{opacity:1}}36%,80%{{opacity:.2}}86%,100%{{opacity:0}}}}",
+           f".ok{{transform-box:fill-box;transform-origin:center;animation:ok {C}s ease infinite both}}"
+           "@keyframes ok{0%,22%{opacity:0;transform:scale(.3)}27%,80%{opacity:1;transform:scale(1)}86%,100%{opacity:0}}",
+           f".exp{{animation:exp {C}s ease infinite both}}@keyframes exp{{0%,58%{{opacity:.35}}64%,84%{{opacity:1}}90%,100%{{opacity:.35}}}}",
+           ".caret{animation:caret 1s steps(1,end) infinite}@keyframes caret{50%{opacity:0}}"]
+    for k, win in enumerate([[(0, 14)], [(14, 34)], [(34, 58)], [(58, 100)]]):
+        css.append(blink_keyframes(f"st{k}", win) + f".st{k}{{opacity:0;animation:st{k} {C}s steps(1,end) infinite}}")
+
+    # left column
+    left = (f'<g class="rise"><rect x="{lx}" y="52" width="76" height="76" rx="22" fill="{CREAM}"/>{mallow_logo(lx + 6, 58, 64)}</g>'
+            + f'<g class="rise" style="animation-delay:.1s">' + t(lx + 98, 82, "FEATURED PROJECT", "m", 14, DIM, ls=2.4)
+            + t(lx + 98, 112, "mallow.host", "mb", 18, CREAM) + "</g>")
+    left += f'<g class="rise" style="animation-delay:.18s">' + t(lx - 4, 228, "Mallow", "d", 92, CREAM, ls=-3) + "</g>"
+    sub = "the AI agent for vision datasets"
+    ss = min(42, colw / measure(sub, "s", 1))
+    left += f'<g class="rise" style="animation-delay:.26s">' + t(lx, 284, sub, "s", round(ss), "url(#brand)") + "</g>"
+    body_txt = ("Describe what your model should learn to see. Mallow finds real images, sorts them, "
+                "has AI review the labels and exports a dataset ready to train.")
+    lines = wrap(body_txt, "b", 20, colw)
+    left += (f'<g class="rise" style="animation-delay:.34s">'
+             + "".join(t(lx, 336 + j * 31, l, "b", 20, MUTED) for j, l in enumerate(lines)) + "</g>")
+    cy = 336 + (len(lines) - 1) * 31 + 44
+    cta = "Open mallow.host  ↗"
+    cw = measure(cta, "dm", 19) + 44
+    left += (f'<g class="rise" style="animation-delay:.42s"><rect x="{lx}" y="{cy}" width="{cw:.0f}" height="50" rx="25" fill="{CREAM}"/>'
+             + t(lx + 22, cy + 32, cta, "dm", 19, INK) + "</g>")
+
+    # right: app window
+    win = []
+    wh = 0
+    inner_x = wx + 20
+    win.append(t(wx + 86, wy + 27, "mallow  ·  new dataset", "m", 13, DIM))
+    for k, col in enumerate(("#FF5F57", "#FEBC2E", "#28C840")):
+        win.append(f'<circle cx="{wx + 22 + k * 18}" cy="{wy + 22}" r="5.5" fill="{col}" opacity=".85"/>')
+    win.append(f'<rect x="{wx}" y="{wy + 44}" width="{ww}" height="1" fill="{LINE2}"/>')
+    py = wy + 62
+    prompt = "ripe vs unripe strawberries"
+    pw_ = measure(prompt, "m", 17)
+    win.append(f'<rect x="{inner_x}" y="{py}" width="{ww - 40}" height="50" rx="14" fill="{PANEL2}" stroke="{LINE2}"/>')
+    win.append(t(inner_x + 18, py + 32, "›", "mb", 19, VIOLET))
+    win.append(f'<clipPath id="type"><rect x="{inner_x + 40}" y="{py + 8}" width="0" height="34">'
+               f'<animate attributeName="width" values="0;{pw_ + 4:.0f};{pw_ + 4:.0f};0" keyTimes="0;.12;.9;1" dur="{C}s" repeatCount="indefinite"/></rect></clipPath>')
+    win.append(f'<g clip-path="url(#type)">' + t(inner_x + 40, py + 32, prompt, "m", 17, TEXT) + "</g>")
+    win.append(f'<rect class="caret" x="{inner_x + 40}" y="{py + 15}" width="2" height="21" fill="{TEXT}">'
+               f'<animate attributeName="x" values="{inner_x + 40};{inner_x + 42 + pw_:.0f};{inner_x + 42 + pw_:.0f};{inner_x + 40}" '
+               f'keyTimes="0;.12;.9;1" dur="{C}s" repeatCount="indefinite"/></rect>')
+    # status line
+    sy = py + 82
+    for k, (s, col) in enumerate((("planning classes…", MUTED), ("searching 24 image sources…", MUTED),
+                                  ("AI reviewing labels…", AMBER), ("ready to train  ✓", GREEN))):
+        win.append(f'<g class="st{k}">' + t(inner_x, sy, s, "m", 15, col) + "</g>")
+    # tiles
+    cols, tw, th, gap = 5, 92, 84, 12
+    gx = inner_x + (ww - 40 - (cols * tw + (cols - 1) * gap)) / 2
+    ty0 = sy + 20
+    rejected = {3, 7}
+    for n in range(10):
+        r_, c_ = divmod(n, cols)
+        tx, ty = gx + c_ * (tw + gap), ty0 + r_ * (th + gap)
         ripe = rnd.random() < .6
-        berry = "#EF4444" if ripe else "#84CC16"
-        d = 1.4 + i * .11
-        bx, by = x + tw / 2 + rnd.uniform(-8, 8), y + th / 2 + 4 + rnd.uniform(-4, 4)
-        tile = (
-            f'<g class="tile{" rej" if i in rejected else ""}" style="animation-delay:{d:.2f}s">'
-            f'<rect x="{x}" y="{y}" width="{tw}" height="{th}" rx="10" fill="{PANEL}" stroke="{LINE}"/>'
-            f'<path d="M{bx - 13} {by + 2} Q {bx} {by + 30} {bx + 13} {by + 2} Q {bx} {by - 14} {bx - 13} {by + 2} Z" fill="{berry}"/>'
-            f'<path d="M{bx - 7} {by - 8} L {bx} {by - 15} L {bx + 7} {by - 8} Z" fill="#15803D"/>'
-            "</g>"
-        )
-        right.append(tile)
-        if i in rejected:
-            right.append(
-                f'<g class="ok" style="animation-delay:{d:.2f}s"><circle cx="{x + tw - 12}" cy="{y + 12}" r="8" fill="{RED}"/>'
-                f'<path d="M{x + tw - 15} {y + 9} l6 6 M{x + tw - 9} {y + 9} l-6 6" stroke="{BG}" stroke-width="2"/></g>'
-            )
+        berry, seed = ("#F0435A", "#FFE08A") if ripe else ("#9BD35A", "#F4FFD6")
+        bg = rnd.choice(("#1A1D2C", "#1E1A2A", "#182226", "#211C1C"))
+        d = 1.5 + n * .1
+        bx, by = tx + tw / 2 + rnd.uniform(-10, 10), ty + th / 2 + 6 + rnd.uniform(-5, 4)
+        cls = "tile rej" if n in rejected else "tile"
+        win.append(
+            f'<g class="{cls}" style="animation-delay:{d:.2f}s"><rect x="{tx:.1f}" y="{ty:.1f}" width="{tw}" height="{th}" rx="12" fill="{bg}" stroke="{LINE2}"/>'
+            f'<path d="M{bx - 15:.1f} {by - 4:.1f} C {bx - 15:.1f} {by + 16:.1f}, {bx:.1f} {by + 26:.1f}, {bx:.1f} {by + 26:.1f} C {bx:.1f} {by + 26:.1f}, '
+            f'{bx + 15:.1f} {by + 16:.1f}, {bx + 15:.1f} {by - 4:.1f} C {bx + 15:.1f} {by - 14:.1f}, {bx - 15:.1f} {by - 14:.1f}, {bx - 15:.1f} {by - 4:.1f} Z" fill="{berry}"/>'
+            + "".join(f'<circle cx="{bx + dx:.1f}" cy="{by + dy:.1f}" r="1.3" fill="{seed}"/>' for dx, dy in ((-6, -2), (5, -4), (-2, 7), (7, 6), (0, 16)))
+            + f'<path d="M{bx - 9:.1f} {by - 11:.1f} L {bx:.1f} {by - 21:.1f} L {bx + 9:.1f} {by - 11:.1f} Z" fill="#2F8F5B"/></g>')
+        if n in rejected:
+            win.append(f'<g class="ok" style="animation-delay:{d:.2f}s"><circle cx="{tx + tw - 14:.1f}" cy="{ty + 14:.1f}" r="9" fill="{RED}"/>'
+                       f'<path d="M{tx + tw - 18:.1f} {ty + 10:.1f} l8 8 M{tx + tw - 10:.1f} {ty + 10:.1f} l-8 8" stroke="{BG}" stroke-width="2.2"/></g>')
         else:
-            right.append(
-                f'<rect class="bb" style="animation-delay:{d + .5:.2f}s" x="{bx - 19}" y="{by - 19}" width="38" height="40" rx="4" '
-                f'fill="none" stroke="{CYAN}" stroke-width="1.8"/>'
-                f'<g class="ok" style="animation-delay:{d:.2f}s"><circle cx="{x + tw - 12}" cy="{y + 12}" r="8" fill="{GREEN}"/>'
-                f'<path d="M{x + tw - 16} {y + 12} l3 3 l5 -6" stroke="{BG}" stroke-width="2" fill="none"/></g>'
-            )
-    right.append(
-        f'<g class="exp"><rect x="{rx}" y="270" width="530" height="34" rx="10" fill="none" stroke="{VIOLET}" stroke-dasharray="4 5"/>'
-        f'<text class="mono" x="{rx + 265}" y="292" text-anchor="middle" font-size="14" fill="{TEXT}">'
-        f'export  <tspan fill="{VIOLET}">→</tspan>  YOLO  <tspan fill="{DIM}">·</tspan>  COCO</text></g>'
-    )
-    body = (
-        panel(W, H) + f'<g clip-path="url(#cm)"><rect width="{W}" height="{H}" fill="url(#d3)"/>'
-        + left + "".join(right) + "</g>"
-    )
-    return svg(W, H, "Mallow, the AI agent for vision datasets, at mallow.host", "".join(css), body, defs)
+            col = CYAN if ripe else GREEN
+            win.append(f'<rect class="bb" style="animation-delay:{d:.2f}s" x="{bx - 22:.1f}" y="{by - 26:.1f}" width="44" height="56" rx="6" fill="none" stroke="{col}" stroke-width="2"/>'
+                       f'<g class="ok" style="animation-delay:{d:.2f}s"><circle cx="{tx + tw - 14:.1f}" cy="{ty + 14:.1f}" r="9" fill="{GREEN}"/>'
+                       f'<path d="M{tx + tw - 19:.1f} {ty + 14:.1f} l3.5 3.5 l6 -7" stroke="{BG}" stroke-width="2.2" fill="none"/></g>')
+    ey = ty0 + 2 * th + gap + 22
+    ex = inner_x
+    stat = "1,240 images  ·  2 classes"
+    win.append(f'<g class="exp">' + t(ex, ey + 24, stat, "m", 15, MUTED))
+    x2 = inner_x + ww - 40
+    for lab in ("COCO", "YOLO"):
+        cw2 = measure(lab, "mb", 14, 1.5) + 28
+        x2 -= cw2
+        win.append(f'<rect x="{x2:.1f}" y="{ey + 2}" width="{cw2:.1f}" height="32" rx="16" fill="{VIOLET}" fill-opacity=".16" stroke="{VIOLET}"/>'
+                   + t(x2 + 14, ey + 23, lab, "mb", 14, TEXT, ls=1.5))
+        x2 -= 10
+    win.append(t(x2 - 4, ey + 24, "export →", "m", 15, VIOLET, "end") + "</g>")
+    wh = ey + 34 + 22 - wy
+    H = int(max(wy + wh + 36, cy + 50 + 52))
+    window = (f'<g class="rise" style="animation-delay:.3s"><rect x="{wx}" y="{wy}" width="{ww}" height="{wh}" rx="20" fill="{PANEL}" stroke="{LINE2}"/>'
+              + "".join(win) + "</g>")
+    clip, frame = card(W, H, "mc", fill=INK)
+    ad, ab, ac = aurora(W, H, [(860, 80, 380, VIOLET, .22, -40, 30, 20), (180, H, 300, CREAM, .06, 40, -20, 18)], "ma")
+    css.append(ac)
+    body = frame + f'<g clip-path="url(#mc)">{ab}{left}{window}<rect width="{W}" height="{H}" fill="url(#grain)"/></g>'
+    return svg(W, H, "Mallow, the AI agent for vision datasets, at mallow.host", "".join(css), body,
+               clip + ad + BRAND + grain_pattern(), ("d", "dm", "s", "b", "m", "mb"))
 
 
-def small_card(title_label, title, lines, cta, visual, css, defs, aria):
-    W, H = 590, 300
-    tx = 268
-    body = (
-        panel(W, H)
-        + f'<g clip-path="url(#sc)"><rect width="{W}" height="{H}" fill="url(#d4)"/>'
-        + visual
-        + f'<text class="mono" x="{tx}" y="58" font-size="12" fill="{DIM}">{title_label}</text>'
-        + f'<text x="{tx - 2}" y="104" font-size="36" font-weight="700" fill="{TEXT}">{title}</text>'
-        + text_block(tx, 142, lines, 15, MUTED, 22)
-        + f'<text class="mono" x="{tx}" y="266" font-size="14" fill="{CYAN}">{cta}</text>'
-        + "</g>"
+SMALL_W, SMALL_H = 590, 604
+
+
+def small_card(cid, label, label_col, title, body_txt, cta, visual, css, defs, aria):
+    clip, frame = card(SMALL_W, SMALL_H, cid)
+    vx, vy, vw, vh = 24, 24, SMALL_W - 48, 286
+    lines = wrap(body_txt, "b", 19, SMALL_W - 2 * 40)
+    content = (
+        f'<clipPath id="{cid}v"><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" rx="20"/></clipPath>'
+        f'<g clip-path="url(#{cid}v)"><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="{PANEL2}"/>{visual(vx, vy, vw, vh)}'
+        f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="url(#grain)"/></g>'
+        f'<rect x="{vx + .5}" y="{vy + .5}" width="{vw - 1}" height="{vh - 1}" rx="20" fill="none" stroke="{LINE2}"/>'
+        f'<g class="rise" style="animation-delay:.1s"><circle cx="46" cy="351" r="5" fill="{label_col}"/>'
+        + t(60, 356, label, "m", 13, DIM, ls=2.2) + "</g>"
+        + f'<g class="rise" style="animation-delay:.18s">' + t(38, 410, title, "d", 44, TEXT, ls=-1.2) + "</g>"
+        + f'<g class="rise" style="animation-delay:.26s">' + "".join(t(40, 450 + j * 29, l, "b", 19, MUTED) for j, l in enumerate(lines)) + "</g>"
     )
-    defs = dots_pattern("d4", 22) + f'<clipPath id="sc"><rect width="{W}" height="{H}" rx="26"/></clipPath>' + defs
-    return svg(W, H, aria, css, body, defs)
+    if cta:
+        content += f'<g class="rise" style="animation-delay:.34s">' + t(40, SMALL_H - 40, cta, "dm", 19, CYAN) + "</g>"
+    body = frame + f'<g clip-path="url(#{cid})">{content}</g>'
+    return svg(SMALL_W, SMALL_H, aria, RISE + css, body, clip + defs + grain_pattern(), ("d", "dm", "b", "m"))
 
 
 def card_mascotty():
-    cx, cy = 132, 150
-    css = (
-        ".bob{animation:bob 3.2s ease-in-out infinite}@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}"
-        ".shadow{transform-box:fill-box;transform-origin:center;animation:sh 3.2s ease-in-out infinite}"
-        "@keyframes sh{0%,100%{transform:scaleX(1);opacity:.5}50%{transform:scaleX(.78);opacity:.28}}"
-        ".eye{transform-box:fill-box;transform-origin:center;animation:blink 4.2s infinite}"
-        "@keyframes blink{0%,44%,50%,100%{transform:scaleY(1)}47%{transform:scaleY(.1)}}"
-        ".look{animation:look 6s ease-in-out infinite}@keyframes look{0%,30%{transform:translateX(0)}38%,58%{transform:translateX(7px)}66%,100%{transform:translateX(0)}}"
-        ".spark{transform-box:fill-box;transform-origin:center;animation:sp 2.4s ease-in-out infinite}"
-        "@keyframes sp{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}"
-    )
-    defs = (
-        f'<radialGradient id="orb" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#F5F3FF"/>'
-        f'<stop offset=".45" stop-color="{VIOLET}"/><stop offset="1" stop-color="#4C1D95"/></radialGradient>'
-        f'<radialGradient id="halo" r="50%"><stop offset="0" stop-color="{VIOLET}" stop-opacity=".45"/>'
-        f'<stop offset="1" stop-color="{VIOLET}" stop-opacity="0"/></radialGradient>'
-    )
-    spark = lambda x, y, d, c: (f'<path class="spark" style="animation-delay:{d}s" d="M{x} {y - 7} L{x + 2} {y - 2} L{x + 7} {y} '
-                                f'L{x + 2} {y + 2} L{x} {y + 7} L{x - 2} {y + 2} L{x - 7} {y} L{x - 2} {y - 2} Z" fill="{c}"/>')
-    visual = (
-        f'<circle cx="{cx}" cy="{cy}" r="120" fill="url(#halo)"/>'
-        f'<ellipse class="shadow" cx="{cx}" cy="{cy + 92}" rx="54" ry="9" fill="#000"/>'
-        f'<g class="bob"><circle cx="{cx}" cy="{cy}" r="72" fill="url(#orb)"/>'
-        f'<ellipse cx="{cx - 26}" cy="{cy - 34}" rx="18" ry="10" fill="#fff" opacity=".55" transform="rotate(-24 {cx - 26} {cy - 34})"/>'
-        f'<g class="look"><rect class="eye" x="{cx - 26}" y="{cy - 14}" width="13" height="24" rx="6.5" fill="#1E1B4B"/>'
-        f'<rect class="eye" x="{cx + 13}" y="{cy - 14}" width="13" height="24" rx="6.5" fill="#1E1B4B"/>'
-        f'<path d="M{cx - 10} {cy + 20} Q {cx} {cy + 30} {cx + 10} {cy + 20}" stroke="#1E1B4B" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>'
-        f'<ellipse cx="{cx - 38}" cy="{cy + 14}" rx="9" ry="5" fill="{PINK}" opacity=".55"/>'
-        f'<ellipse cx="{cx + 38}" cy="{cy + 14}" rx="9" ry="5" fill="{PINK}" opacity=".55"/></g>'
-        + spark(cx + 82, cy - 70, 0, AMBER) + spark(cx - 86, cy - 40, .8, CYAN) + spark(cx + 70, cy + 58, 1.6, PINK)
-    )
-    return small_card(
-        "OPEN SOURCE  ·  MIT", "Mascotty",
-        ["3D mascots that give websites and", "AI assistants a face. A React and", "three.js studio, HTML embeds and", "developer docs."],
-        "Open the live studio  →", visual, css, defs, "Mascotty, open-source 3D mascots for websites and AI assistants",
-    )
+    css = (".bob{animation:bob 3.4s ease-in-out infinite}@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}"
+           ".shd{transform-box:fill-box;transform-origin:center;animation:shd 3.4s ease-in-out infinite}"
+           "@keyframes shd{0%,100%{transform:scaleX(1);opacity:.55}50%{transform:scaleX(.75);opacity:.25}}"
+           ".spk{transform-box:fill-box;transform-origin:center;animation:spk 2.6s ease-in-out infinite}"
+           "@keyframes spk{0%,100%{opacity:0;transform:scale(.3) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}"
+           ".bub{transform-box:fill-box;transform-origin:bottom left;animation:bub 6s cubic-bezier(.3,1.5,.5,1) infinite}"
+           "@keyframes bub{0%,10%{opacity:0;transform:scale(.4)}16%,70%{opacity:1;transform:scale(1)}76%,100%{opacity:0;transform:scale(.6)}}")
+    defs = (f'<radialGradient id="spot" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#FFFFFF"/>'
+            f'<stop offset=".55" stop-color="#E4F4F1"/><stop offset="1" stop-color="#B9DED8"/></radialGradient>')
+
+    def visual(x, y, w, h):
+        cx, cy, s = x + w / 2, y + h / 2 - 8, 176
+        return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="url(#spot)"/>'
+                f'<ellipse class="shd" cx="{cx}" cy="{cy + s / 2 + 10}" rx="62" ry="10" fill="#06525C" fill-opacity=".45"/>'
+                f'<g class="bob">' + png_logo("mascotty.png", cx - s / 2, cy - s / 2, s) + "</g>"
+                + f'<g class="bub"><rect x="{cx + 70}" y="{cy - 112}" width="98" height="44" rx="16" fill="{INK}"/>'
+                  f'<path d="M{cx + 82} {cy - 70} l-10 16 l22 -16z" fill="{INK}"/>'
+                + t(cx + 119, cy - 83, "hi there", "dm", 18, CREAM, "middle") + "</g>"
+                + star(cx - 128, cy - 70, 13, "#F59E0B", "spk") + star(cx + 140, cy + 40, 10, "#0E9AA7", "spk", ' style="animation-delay:.9s"')
+                + star(cx - 104, cy + 64, 8, "#E0529C", "spk", ' style="animation-delay:1.7s"'))
+    return small_card("sm", "OPEN SOURCE  ·  MIT", VIOLET, "Mascotty",
+                      "Expressive 3D mascots that give websites and AI assistants a face. A React and three.js studio, "
+                      "HTML embeds and developer docs.",
+                      "Open the live studio  ↗", visual, css, defs, "Mascotty, open-source 3D mascots for websites and AI assistants")
+
+
+def card_farm():
+    C = 7
+    css = (f".lsc{{animation:lsc {C}s linear infinite}}@keyframes lsc{{0%{{transform:translateX(0);opacity:0}}4%{{opacity:1}}"
+           f"34%{{transform:translateX(500px);opacity:1}}36%,100%{{transform:translateX(500px);opacity:0}}}}"
+           f".heat{{animation:heat {C}s ease infinite both}}@keyframes heat{{0%,30%{{opacity:0}}42%,86%{{opacity:1}}94%,100%{{opacity:0}}}}"
+           f".fbx{{stroke-dasharray:500;animation:fbx {C}s ease infinite both}}"
+           "@keyframes fbx{0%,38%{stroke-dashoffset:500;opacity:1}50%{stroke-dashoffset:0}86%{stroke-dashoffset:0;opacity:1}94%,100%{opacity:0}}"
+           f".fch{{animation:fch {C}s ease infinite both}}@keyframes fch{{0%,48%{{opacity:0;transform:translateY(6px)}}54%,86%{{opacity:1;transform:none}}94%,100%{{opacity:0}}}}"
+           f".fsg{{animation:fsg {C}s ease infinite both}}@keyframes fsg{{0%,60%{{opacity:0;transform:translateX(-8px)}}66%,86%{{opacity:1;transform:none}}94%,100%{{opacity:0}}}}")
+    defs = (f'<linearGradient id="lf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2F9E62"/><stop offset="1" stop-color="#6BD68F"/></linearGradient>'
+            f'<radialGradient id="ht"><stop offset="0" stop-color="#FF4D4D" stop-opacity=".75"/><stop offset=".6" stop-color="{AMBER}" stop-opacity=".35"/>'
+            f'<stop offset="1" stop-color="{AMBER}" stop-opacity="0"/></radialGradient>'
+            f'<linearGradient id="lsg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{GREEN}" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="{GREEN}" stop-opacity=".3"/></linearGradient>')
+
+    def visual(x, y, w, h):
+        ox, oy = x + 120, y + 236
+        leaf_ = (f'<g transform="translate({ox} {oy}) rotate(-28)">'
+                 f'<path d="M0 0 C 40 -120, 230 -150, 330 -40 C 230 40, 60 50, 0 0 Z" fill="url(#lf)"/>'
+                 f'<path d="M4 -2 C 110 -40, 220 -50, 326 -40" stroke="#1E6B43" stroke-width="3" fill="none"/>'
+                 + "".join(f'<path d="M{70 + k * 50} {-22 - k * 4} q 20 -30 50 -44" stroke="#1E6B43" stroke-width="2" fill="none" opacity=".8"/>'
+                           f'<path d="M{70 + k * 50} {-22 - k * 4} q 24 18 52 22" stroke="#1E6B43" stroke-width="2" fill="none" opacity=".8"/>' for k in range(4))
+                 + "".join(f'<circle cx="{sx}" cy="{sy}" r="{sr}" fill="#6B4A1F" stroke="#D9B44A" stroke-width="2.5"/>'
+                           f'<circle cx="{sx}" cy="{sy}" r="{sr * .45:.1f}" fill="#3B2A12"/>'
+                           for sx, sy, sr in ((170, -58, 11), (196, -34, 8), (150, -30, 7), (210, -70, 6)))
+                 + '<ellipse class="heat" cx="182" cy="-48" rx="64" ry="44" fill="url(#ht)"/>'
+                 + f'<rect class="fbx" x="126" y="-92" width="104" height="80" rx="8" fill="none" stroke="{AMBER}" stroke-width="2.6"/>'
+                 + "</g>")
+        # where the box sits after rotation, roughly
+        bx, by = ox + 136, oy - 190
+        return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#0E1A17"/>'
+                + leaf_
+                + f'<rect class="lsc" x="{x - 40}" y="{y}" width="40" height="{h}" fill="url(#lsg)"/>'
+                + f'<rect class="lsc" x="{x}" y="{y}" width="2" height="{h}" fill="{GREEN}"/>'
+                + f'<g class="fch">' + chip(bx, by, "early blight  0.93", AMBER) + "</g>"
+                + f'<g class="fsg"><rect x="{x + 18}" y="{y + h - 54}" width="{measure("→ suggest a treatment", "m", 14) + 28:.0f}" height="36" rx="18" '
+                  f'fill="{BG}" fill-opacity=".8" stroke="{GREEN}"/>' + t(x + 32, y + h - 31, "→ suggest a treatment", "m", 14, GREEN) + "</g>")
+    return small_card("sf", "COMPUTER VISION  ·  AGRICULTURE", GREEN, "Farm Assistant",
+                      "Spots plant diseases from a photo of a leaf, then suggests a treatment and what to plant for the "
+                      "season and weather.",
+                      "View the repo  ↗", visual, css, defs, "Farm Assistant, plant disease detection from leaf photos")
 
 
 def card_greenpoll():
-    css = (
-        ".box{stroke-dasharray:300;animation:box 6s ease infinite both}"
-        "@keyframes box{0%{stroke-dashoffset:300;opacity:1}12%{stroke-dashoffset:0}84%{stroke-dashoffset:0;opacity:1}92%,100%{opacity:0}}"
-        ".chip{animation:chip 6s ease infinite both}"
-        "@keyframes chip{0%,10%{opacity:0}16%,84%{opacity:1}92%,100%{opacity:0}}"
-        ".scan{animation:scan 6s linear infinite}@keyframes scan{0%{transform:translateX(0);opacity:0}4%{opacity:.9}30%{transform:translateX(196px);opacity:.9}32%,100%{transform:translateX(196px);opacity:0}}"
-        ".sway{transform-box:fill-box;transform-origin:bottom;animation:sway 4s ease-in-out infinite}"
-        "@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}"
-    )
-    vx, vy, vw, vh = 30, 34, 210, 232
-    flowers = [(92, 104, 22, "#F9A8D4", 1.8), (172, 150, 18, "#FDE68A", 2.2), (104, 200, 16, "#C4B5FD", 2.6)]
-    v = [f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" rx="16" fill="{PANEL}" stroke="{LINE}"/>']
-    for (x, y, r, col, d) in flowers:
-        v.append(f'<g class="sway"><path d="M{x} {y + r * .6} V {vy + vh - 12}" stroke="#166534" stroke-width="3"/>'
-                 f'{flower_shape(x, y, r, col, AMBER)}</g>')
-    v.append(f'<rect class="scan" x="{vx + 6}" y="{vy + 8}" width="2" height="{vh - 16}" fill="{CYAN}"/>')
-    for (x, y, r, col, d) in flowers:
-        s = r * 1.35
-        v.append(f'<rect class="box" style="animation-delay:{d}s" x="{x - s}" y="{y - s}" width="{2 * s:.0f}" height="{2 * s:.0f}" rx="5" '
-                 f'fill="none" stroke="{CYAN}" stroke-width="2"/>')
-        conf = {1.8: "0.96", 2.2: "0.91", 2.6: "0.88"}[d]
-        v.append(f'<g class="chip" style="animation-delay:{d}s"><rect x="{x - s}" y="{y - s - 17}" width="40" height="15" rx="4" fill="{CYAN}"/>'
-                 f'<text class="mono" x="{x - s + 5}" y="{y - s - 6}" font-size="11" font-weight="700" fill="{BG}">{conf}</text></g>')
-    return small_card(
-        "RESEARCH  ·  IN PROGRESS", "GreenPoll",
-        ["Flower detection for greenhouse", "pollination robots, built to adapt", "to a new crop with only a few", "labelled images."],
-        "View the repo  →", "".join(v), css, "", "GreenPoll, flower detection for greenhouse pollination robots",
-    )
+    H, C = 420, 9
+    clip, frame = card(W, H, "gc")
+    lx, colw = PAD, 470
+    css = [RISE]
+    left = (f'<g class="rise"><circle cx="{lx + 6}" cy="66" r="5" fill="{AMBER}"/>'
+            + t(lx + 22, 71, "PRIVATE RESEARCH  ·  IN PROGRESS", "m", 13, DIM, ls=2.2) + "</g>"
+            + f'<g class="rise" style="animation-delay:.1s">' + t(lx - 3, 146, "GreenPoll", "d", 64, TEXT, ls=-2) + "</g>")
+    sub = "flower detection for pollination robots"
+    ss = min(36, colw / measure(sub, "s", 1))
+    left += f'<g class="rise" style="animation-delay:.18s">' + t(lx, 194, sub, "s", round(ss), "url(#brand)") + "</g>"
+    lines = wrap("Transfer learning across apple, strawberry, tomato and kiwi, so a detector can adapt to a "
+                 "new crop from only a few labelled images.", "b", 19, colw)
+    left += (f'<g class="rise" style="animation-delay:.26s">'
+             + "".join(t(lx, 240 + j * 29, l, "b", 19, MUTED) for j, l in enumerate(lines)) + "</g>")
+    sy = 240 + len(lines) * 29 + 46
+    x = lx
+    for i, (v, lab) in enumerate((("16.6k", "IMAGES"), ("4", "CROPS"), ("few-shot", "TRANSFER"))):
+        left += (f'<g class="rise" style="animation-delay:{.34 + i * .08:.2f}s">' + t(x, sy, v, "d", 34, TEXT, ls=-.8)
+                 + t(x, sy + 28, lab, "m", 13, DIM, ls=2) + "</g>")
+        x += max(measure(v, "d", 34), measure(lab, "m", 13, 2)) + 44
+
+    vx, vy, vw, vh = 580, 28, W - 580 - 28, H - 56
+    gy = vy + vh - 56
+    rnd = random.Random(9)
+    fl = [(vx + 70, gy - 150, 22, "#FF9BD2"), (vx + 160, gy - 96, 18, "#FDE68A"), (vx + 250, gy - 176, 24, "#C4B5FD"),
+          (vx + 345, gy - 118, 20, "#FF9BD2"), (vx + 440, gy - 160, 22, "#FDE68A"), (vx + 520, gy - 90, 17, "#C4B5FD")]
+    css.append(".sw{transform-box:fill-box;transform-origin:bottom;animation:sw 4.5s ease-in-out infinite}"
+               "@keyframes sw{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}"
+               f".rt{{stroke-dasharray:6 8}}"
+               f".gb{{stroke-dasharray:240;animation:gb {C}s ease infinite both}}"
+               "@keyframes gb{0%{stroke-dashoffset:240;opacity:1}5%{stroke-dashoffset:0}84%{stroke-dashoffset:0;opacity:1}92%,100%{opacity:0}}"
+               f".gc{{animation:gc {C}s ease infinite both}}@keyframes gc{{0%{{opacity:0}}5%,84%{{opacity:1}}92%,100%{{opacity:0}}}}")
+    v = [f'<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="#0E1A1C"/>',
+         f'<rect x="{vx}" y="{gy}" width="{vw}" height="{vy + vh - gy}" fill="#132320"/>',
+         f'<rect x="{vx}" y="{gy}" width="{vw}" height="1.5" fill="#24443B"/>']
+    for k in range(7):
+        v.append(f'<rect x="{vx + 20 + k * 82}" y="{vy}" width="1" height="{gy - vy}" fill="#16302B"/>')
+    for (fx, fy, r, col) in fl:
+        v.append(f'<g class="sw" style="animation-delay:{rnd.uniform(0, 2):.2f}s"><path d="M{fx} {fy + r * .5} C {fx + 6} {fy + 60}, {fx - 6} {gy - 30}, {fx} {gy}" '
+                 f'stroke="#2F8F5B" stroke-width="3.5" fill="none"/>' + leaf(fx, (fy + gy) / 2 + 20, .45, -30) + flower(fx, fy, r, col, AMBER) + "</g>")
+    pts = [(fx, fy) for fx, fy, _, _ in fl]
+    route = f"M{vx + 20} {vy + 40} " + " ".join(f"L{px} {py - 46}" for px, py in pts) + f" L{vx + vw - 20} {vy + 40}"
+    v.append(f'<path class="rt" d="{route}" stroke="{CYAN}" stroke-opacity=".55" stroke-width="2" fill="none"/>')
+    n = len(fl)
+    for k, (fx, fy, r, col) in enumerate(fl):
+        d = .6 + k * (C * .78 - .6) / n
+        s = r * 1.5
+        conf = f"0.{rnd.randint(86, 98)}"
+        v.append(f'<rect class="gb" style="animation-delay:{d:.2f}s" x="{fx - s:.1f}" y="{fy - s:.1f}" width="{2 * s:.1f}" height="{2 * s:.1f}" rx="6" '
+                 f'fill="none" stroke="{CYAN}" stroke-width="2.2"/>')
+        v.append(f'<g class="gc" style="animation-delay:{d:.2f}s">' + chip(fx - s, fy - s - 28, conf, CYAN) + "</g>")
+    v.append(f'<g><circle r="9" fill="{BG}" stroke="{CYAN}" stroke-width="2.5"/><circle r="3" fill="{CYAN}"/>'
+             f'<animateMotion dur="{C}s" repeatCount="indefinite" path="{route}" keyPoints="0;1;1" keyTimes="0;.82;1" calcMode="linear"/></g>')
+    v.append(t(vx + 20, vy + vh - 20, "route planning  ·  detect  ·  visit", "m", 13, DIM, ls=1))
+    visual = (f'<clipPath id="gv"><rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" rx="20"/></clipPath>'
+              f'<g class="rise" style="animation-delay:.2s"><g clip-path="url(#gv)">{"".join(v)}<rect x="{vx}" y="{vy}" width="{vw}" height="{vh}" fill="url(#grain)"/></g>'
+              f'<rect x="{vx + .5}" y="{vy + .5}" width="{vw - 1}" height="{vh - 1}" rx="20" fill="none" stroke="{LINE2}"/></g>')
+    body = frame + f'<g clip-path="url(#gc)">{left}{visual}</g>'
+    return svg(W, H, "GreenPoll, private research on flower detection for greenhouse pollination robots", "".join(css), body,
+               clip + BRAND + grain_pattern(), ("d", "s", "b", "m", "mb"))
 
 
-# ---------------------------------------------------------------- toolkit marquee
-def marquee():
-    W, H = 1200, 132
-    rows = [
-        (["Python", "PyTorch", "Diffusers", "Transformers", "OpenCV", "ONNX", "Hugging Face", "LoRA fine-tuning"], 42, 38, VIOLET),
-        (["FastAPI", "Django", "LangGraph", "Next.js", "React", "three.js", "PostgreSQL", "Docker", "AWS", "Azure"], 90, 46, CYAN),
-    ]
-    css, body = [], []
-    for k, (items, y, dur, accent) in enumerate(rows):
-        pills, x = [], 0
-        while True:
-            for name in items:
-                w = len(name) * 9.1 + 44
-                pills.append((x, w, name))
+# =================================================================== toolkit
+TOOLS = [
+    [("Python", "python", None), ("PyTorch", "pytorch", None), ("Diffusers", "huggingface", "#FFD21E"),
+     ("Transformers", "huggingface", "#FFD21E"), ("OpenCV", "opencv", None), ("ONNX", "onnx", "#FFFFFF"),
+     ("FastAPI", "fastapi", None), ("Docker", "docker", None)],
+    [("LangGraph", "langchain", "#FFFFFF"), ("Django", "django", "#44B78B"), ("Next.js", "nextdotjs", "#FFFFFF"),
+     ("React", "react", None), ("three.js", "threedotjs", "#FFFFFF"), ("PostgreSQL", "postgresql", None),
+     ("AWS", "aws", None), ("Azure", "azure", None)],
+]
+
+
+def toolkit():
+    H = 236
+    clip, frame = card(W, H, "tc")
+    css, rows, logo_defs = [], [], {}
+    for row in TOOLS:
+        for name, logo, col in row:
+            rep = {'fill="#252f3e"': 'fill="#FFFFFF"'} if logo == "aws" else None
+            logo_defs.setdefault(logo, svg_logo(logo, 0, 0, 32, col, rep, lid=f"lg-{logo}"))
+    for k, (items, y, dur) in enumerate(zip(TOOLS, (38, 134), (60, 68))):
+        seq, x = [], 0
+        while x < W + 400:
+            for name, logo, col in items:
+                tw = measure(name, "dm", 21)
+                w = 64 + tw + 26
+                seq.append(f'<g transform="translate({x:.1f} {y})"><rect width="{w:.1f}" height="64" rx="32" fill="{PANEL2}" stroke="{LINE2}"/>'
+                           f'<use href="#lg-{logo}" x="18" y="16"/>' + t(64, 40, name, "dm", 21, TEXT) + "</g>")
                 x += w + 14
-            if x > W + 200:
-                break
         span = x
-        g = []
-        for off in (0, span):
-            for (px, w, name) in pills:
-                g.append(
-                    f'<g transform="translate({px + off:.1f} {y})"><rect width="{w:.1f}" height="34" rx="17" fill="{PANEL}" stroke="{LINE}"/>'
-                    f'<circle cx="18" cy="17" r="4" fill="{accent}"/>'
-                    f'<text class="mono" x="31" y="22" font-size="15" fill="{TEXT}">{name}</text></g>'
-                )
-        direction = (f"0%{{transform:translateX(0)}}100%{{transform:translateX(-{span:.1f}px)}}" if k == 0
-                     else f"0%{{transform:translateX(-{span:.1f}px)}}100%{{transform:translateX(0)}}")
-        css.append(f"@keyframes m{k}{{{direction}}}.m{k}{{animation:m{k} {dur}s linear infinite}}")
-        body.append(f'<g class="m{k}">{"".join(g)}</g>')
-    defs = (
-        '<linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-        '<stop offset=".08" stop-color="#fff"/><stop offset=".92" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-        f'<mask id="mk"><rect width="{W}" height="{H}" fill="url(#fade)"/></mask>'
-    )
-    return svg(W, H, "Toolkit: Python, PyTorch, Diffusers, Transformers, OpenCV, ONNX, Hugging Face, FastAPI, Django, LangGraph, "
-               "Next.js, React, three.js, PostgreSQL, Docker, AWS, Azure",
-               "".join(css), panel(W, H) + f'<g mask="url(#mk)">{"".join(body)}</g>', defs)
+        row = "".join(seq)
+        frm, to = (0, -span) if k == 0 else (-span, 0)
+        css.append(f"@keyframes r{k}{{from{{transform:translateX({frm:.1f}px)}}to{{transform:translateX({to:.1f}px)}}}}"
+                   f".r{k}{{animation:r{k} {dur}s linear infinite}}")
+        rows.append(f'<g class="r{k}">{row}<g transform="translate({span:.1f} 0)">{row}</g></g>')
+    defs = (clip + "".join(logo_defs.values()) + '<linearGradient id="fade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+            '<stop offset=".07" stop-color="#fff"/><stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+            f'<mask id="mk"><rect width="{W}" height="{H}" fill="url(#fade)"/></mask>')
+    names = ", ".join(n for row in TOOLS for n, _, _ in row)
+    body = frame + f'<g clip-path="url(#tc)"><g mask="url(#mk)">{"".join(rows)}</g></g>'
+    return svg(W, H, f"Toolkit: {names}", "".join(css), body, defs, ("dm",))
 
 
-# ---------------------------------------------------------------- contact buttons
-def button(label, glyph, accent):
-    W, H = 250, 56
-    defs = (f'<linearGradient id="bd" x1="0" x2="1"><stop offset="0" stop-color="{PINK}"/><stop offset=".5" stop-color="{VIOLET}"/>'
-            f'<stop offset="1" stop-color="{CYAN}"/></linearGradient>')
-    body = (
-        f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="16" fill="{BG}" stroke="url(#bd)" stroke-width="1.6"/>'
-        f'<text x="30" y="35" text-anchor="middle" font-size="18" fill="{accent}">{glyph}</text>'
-        f'<text class="mono" x="52" y="34" font-size="16" fill="{TEXT}">{label}</text>'
-        f'<text class="mono" x="{W - 24}" y="34" text-anchor="end" font-size="16" fill="{accent}">→</text>'
-    )
-    return svg(W, H, label, "", body, defs)
+# =================================================================== contact + footer
+def button(label, sub, logo, logo_col=None):
+    BW, BH = 590, 124
+    css = ("@keyframes nud{0%,70%,100%{transform:translate(0,0)}80%{transform:translate(4px,-4px)}90%{transform:translate(0,0)}}"
+           ".nud{animation:nud 3.5s ease-in-out infinite}")
+    defs = BRAND + f'<clipPath id="bc"><rect width="{BW}" height="{BH}" rx="26"/></clipPath>'
+    ax, ay = BW - 66, BH / 2
+    body = (f'<rect x="1" y="1" width="{BW - 2}" height="{BH - 2}" rx="26" fill="{BG}" stroke="url(#brand)" stroke-width="1.6"/>'
+            f'<rect x="28" y="30" width="64" height="64" rx="18" fill="{PANEL2}" stroke="{LINE2}"/>'
+            + svg_logo(logo, 44, 46, 32, logo_col)
+            + t(116, 60, label, "d", 30, TEXT, ls=-.6) + t(117, 90, sub, "m", 16, MUTED)
+            + f'<circle cx="{ax}" cy="{ay}" r="30" fill="{PANEL2}" stroke="{LINE2}"/>'
+            f'<g class="nud"><path d="M{ax - 8} {ay + 8} L{ax + 8} {ay - 8} M{ax - 5} {ay - 8} H{ax + 8} V{ay + 5}" '
+            f'stroke="{TEXT}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>')
+    return svg(BW, BH, f"{label}: {sub}", css, body, defs, ("d", "m"))
+
+
+def footer():
+    H = 300
+    clip, frame = card(W, H, "fc")
+    phrase = "Let’s build something"
+    size = 150
+    seq, x = [], 0
+    while x < W + 900:
+        seq.append(t(x, 168, phrase, "d", size, "none", ls=-4, extra=' stroke="#4A5178" stroke-width="1.8"'))
+        x += measure(phrase, "d", size, -4) + 40
+        seq.append(star(x + 40, 116, 34, "url(#brand)"))
+        x += 120
+    span = x
+    row = "".join(seq)
+    css = (RISE + f"@keyframes fm{{from{{transform:translateX(0)}}to{{transform:translateX(-{span:.1f}px)}}}}.fm{{animation:fm 48s linear infinite}}")
+    ad, ab, ac = aurora(W, H, [(200, 300, 360, VIOLET, .3, 60, -20, 16), (1050, 0, 320, CYAN, .2, -40, 30, 19)], "fa")
+    body = (frame + f'<g clip-path="url(#fc)">{ab}<g class="fm">{row}<g transform="translate({span:.1f} 0)">{row}</g></g>'
+            f'<rect x="{PAD}" y="226" width="{W - 2 * PAD}" height="1" fill="{LINE2}"/>'
+            + t(PAD, 262, "© 2026  PANKAJ KUSHWAHA", "m", 14, DIM, ls=2.2)
+            + t(W - PAD, 262, "SAMPLED FROM NOISE  ·  BIRMINGHAM, UK", "m", 14, DIM, "end", 2.2)
+            + f'<rect width="{W}" height="{H}" fill="url(#grain)"/></g>')
+    return svg(W, H, "Let's build something", css + ac, body, clip + ad + BRAND + grain_pattern(), ("d", "m"))
 
 
 if __name__ == "__main__":
+    for old in OUT.glob("*.svg"):
+        old.unlink()
     files = {
         "hero.svg": hero(),
+        "intro.svg": intro(),
         "capabilities.svg": capabilities(),
         "card-mallow.svg": card_mallow(),
         "card-mascotty.svg": card_mascotty(),
+        "card-farm.svg": card_farm(),
         "card-greenpoll.svg": card_greenpoll(),
-        "toolkit.svg": marquee(),
-        "btn-email.svg": button("Email me", "✉", PINK),
-        "btn-linkedin.svg": button("LinkedIn", "in", CYAN),
+        "toolkit.svg": toolkit(),
+        "btn-email.svg": button("Email me", "kushwahapankaj1916@gmail.com", "gmail", "#EA4335"),
+        "btn-linkedin.svg": button("LinkedIn", "in/kushwahapankaj", "linkedin"),
+        "footer.svg": footer(),
     }
+    heads = [("01", "What I", "do", "CAPABILITIES"), ("02", "Selected", "work", "PROJECTS"),
+             ("03", "Tools I", "reach for", "TOOLKIT"), ("04", "A year of", "commits", "RESAMPLED DAILY"),
+             ("05", "Say", "hello", "CONTACT")]
+    for num, plain, acc, lab in heads:
+        for theme in ("dark", "light"):
+            files[f"h{num}-{theme}.svg"] = header(num, plain, acc, lab, theme)
     for name, content in files.items():
         (OUT / name).write_text(content, encoding="utf-8")
         print(f"{name:22s} {len(content) / 1024:6.1f} KB")
