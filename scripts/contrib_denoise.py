@@ -84,7 +84,7 @@ def render(cal, today):
             last = m
 
     windows = [[(0, 9), (88, 100)], [(9, 18)], [(18, 27)], [(27, 36)], [(36, 44)], [(44, 88)]]
-    labels = ["t = 1000", "t = 750", "t = 500", "t = 250", "t = 50", "t = 0  ✓"]
+    labels = ["loading", "loading.", "loading..", "loading...", "loading...", "✓ up to date"]
     counter = []
     for k, (lab, win) in enumerate(zip(labels, windows)):
         css.append(blink_keyframes(f"c{k}", win) + f".c{k}{{opacity:0;animation:c{k} {C}s steps(1,end) infinite}}")
@@ -106,13 +106,13 @@ def render(cal, today):
     body = (
         f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="28" fill="{BG}" stroke="{LINE}"/>'
         f'<g clip-path="url(#cc)">'
-        + t(PAD, 66, "sample", "m", 16, VIOLET) + t(PAD + 60, 66, '(github.contributions, window="12 months")', "m", 16, MUTED)
+        + t(PAD, 66, ">>>", "mb", 16, VIOLET) + t(PAD + 44, 66, 'pankaj.commits(last="12 months")', "m", 16, MUTED)
         + "".join(counter) + "".join(months) + "".join(noise) + "".join(real)
         + f'<rect x="{PAD}" y="{by}" width="{W - 2 * PAD}" height="2" rx="1" fill="{LINE2}"/>'
         + f'<rect class="bar" x="{PAD}" y="{by}" width="{W - 2 * PAD}" height="2" rx="1" fill="url(#brand)"/>'
         + "".join(fs)
         + t(lx - 10, H - 69, "LESS", "m", 12, DIM, "end", 1.5) + legend + t(lx + 5 * 22 + 4, H - 69, "MORE", "m", 12, DIM, ls=1.5)
-        + t(W - PAD, H - 34, f"RESAMPLED {today.strftime('%-d %b %Y').upper()}", "m", 12, DIM, "end", 1.5)
+        + t(W - PAD, H - 34, f"UPDATED {today.strftime('%-d %b %Y').upper()}", "m", 12, DIM, "end", 1.5)
         + "</g>"
     )
     return svg(W, H, f"{total} GitHub contributions in the last year, shown as a denoising animation",

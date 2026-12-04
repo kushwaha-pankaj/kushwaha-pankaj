@@ -1056,7 +1056,7 @@ def footer():
     body = (frame + f'<g clip-path="url(#fc)">{ab}<g class="fm">{row}<g transform="translate({span:.1f} 0)">{row}</g></g>'
             f'<rect x="{PAD}" y="226" width="{W - 2 * PAD}" height="1" fill="{LINE2}"/>'
             + t(PAD, 262, "© 2026  PANKAJ KUSHWAHA", "m", 14, DIM, ls=2.2)
-            + t(W - PAD, 262, "SAMPLED FROM NOISE  ·  BIRMINGHAM, UK", "m", 14, DIM, "end", 2.2)
+            + t(W - PAD, 262, "GENERATIVE AI ENGINEER  ·  BIRMINGHAM, UK", "m", 14, DIM, "end", 2.2)
             + f'<rect width="{W}" height="{H}" fill="url(#grain)"/></g>')
     return svg(W, H, "Let's build something", css + ac, body, clip + ad + BRAND + grain_pattern(), ("d", "m"))
 
@@ -1084,7 +1084,7 @@ if __name__ == "__main__":
     for theme in ("dark", "light"):
         files[f"sub-earlier-{theme}.svg"] = subheader("Earlier", "experiments", "2024 — 2025  ·  WHERE IT STARTED", theme)
     heads = [("01", "What I", "do", "CAPABILITIES"), ("02", "Selected", "work", "PROJECTS"),
-             ("03", "Tools I", "reach for", "TOOLKIT"), ("04", "A year of", "commits", "RESAMPLED DAILY"),
+             ("03", "Tools I", "reach for", "TOOLKIT"), ("04", "A year of", "commits", "LAST 12 MONTHS"),
              ("05", "Say", "hello", "CONTACT")]
     for num, plain, acc, lab in heads:
         for theme in ("dark", "light"):
